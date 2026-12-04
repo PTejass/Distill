@@ -26,5 +26,11 @@
 ### Organization
 - Moved planning, design, and assignment PDF files into `docs/` and added progress-tracking rules to `AGENTS.md` and `docs/IMPLEMENTATION_PLAN_PHASED (1).md`.
 
+### Phase 3 — AI Service + Submissions API (Done)
+- Updated default `GEMINI_MODEL` to `gemini-3.5-flash-lite` after live API check showed `gemini-2.5-flash` deprecated for new users.
+- Implemented `backend/app/services/ai_service.py` (`GeminiAnalysisService` with `max_output_tokens=200`, `temperature=0.3`, `AI_TIMEOUT_SECONDS`, 1 retry on timeout/5xx/429, `truncate_to_words(100)`, `AITimeoutError`/`AIUnavailableError`) + `backend/tests/test_ai_service.py` (`6 passed`).
+- Implemented `backend/app/schemas/submission.py`, `backend/app/services/submission_service.py` (SHA-256 `content_hash` cache + atomic single-transaction insert), `backend/app/core/rate_limit.py` (per-user `slowapi` key), `backend/app/routers/submissions.py` (`POST /submissions`, `GET /submissions`, `GET /submissions/{id}`), exception handlers in `backend/app/main.py`, and `backend/Dockerfile`.
+- Verified full backend suite (`pytest -v`): **25 passed** (`test_phase1_smoke.py`, `test_word_utils.py`, `test_auth.py`, `test_ai_service.py`, `test_submissions.py`).
+
 ### Next
-- **Phase 3:** AI service (`ai_service.py` with Gemini + timeout/retry/100-word cap) and Submissions API (`POST /submissions`, `GET /submissions`, `GET /submissions/{id}`, `slowapi` rate limiting, `content_hash` cache).
+- **Phase 4:** Frontend foundation (`Next.js`, Tailwind, shadcn/ui, `DESIGN.md` OKLCH tokens, `/api/*` rewrite proxy) + Auth UI (`/login`, `/signup`, `middleware.ts`, Navbar).

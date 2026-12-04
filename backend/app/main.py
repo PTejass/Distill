@@ -1,9 +1,13 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from slowapi.errors import RateLimitExceeded
 
 from app.core.config import get_settings
-from app.routers import auth
+from app.core.rate_limit import limiter
+from app.routers import auth, submissions
+from app.services.ai_service import AITimeoutError, AIUnavailableError, GeminiAnalysisService
 from app.services.supabase_auth import SupabaseAuthVerifier
 
 
@@ -23,6 +27,23 @@ def create_app() -> FastAPI:
     )
 
     application.state.auth_verifier = SupabaseAuthVerifier(settings)
+    application.state.ai_service = GeminiAnalysisService(settings)
+    application.state.limiter = limiter
+
+    @application.exception_handler(AIUnavailableError)
+    async def ai_unavailable_handler(_: Request, exc: AIUnavailableError) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+    @application.exception_handler(AITimeoutError)
+    async def ai_timeout_handler(_: Request, exc: AITimeoutError) -> JSONResponse:
+        return JSONResponse(status_code=504, content={"detail": str(exc)})
+
+    @application.exception_handler(RateLimitExceeded)
+    async def rate_limit_handler(_: Request, exc: RateLimitExceeded) -> JSONResponse:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": f"Too many requests. Rate limit exceeded ({exc.detail})."},
+        )
 
     allowed_origins = [
         origin.strip().rstrip("/")
@@ -39,6 +60,7 @@ def create_app() -> FastAPI:
         )
 
     application.include_router(auth.router)
+    application.include_router(submissions.router)
 
     @application.get(
         "/health",

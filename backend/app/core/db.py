@@ -1,16 +1,14 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
 
 
 def _normalize_database_url(url: str) -> str:
-    """Ensure Postgres URLs use the installed psycopg (v3) driver, with SQLite fallback."""
+    """Normalize Supabase Postgres URLs to use the psycopg (v3) driver."""
     cleaned = url.strip()
-    if not cleaned:
-        return "sqlite:///./dev.db"
     if cleaned.startswith("postgres://"):
         return cleaned.replace("postgres://", "postgresql+psycopg://", 1)
     if cleaned.startswith("postgresql://"):
@@ -22,19 +20,38 @@ class Base(DeclarativeBase):
     """SQLAlchemy declarative base for all ORM models."""
 
 
-settings = get_settings()
-database_url = _normalize_database_url(settings.DATABASE_URL)
+def _build_engine() -> Engine | None:
+    database_url = _normalize_database_url(get_settings().DATABASE_URL)
+    if not database_url:
+        return None
 
-_engine_kwargs: dict = {"pool_pre_ping": True}
-if database_url.startswith("sqlite"):
-    _engine_kwargs["connect_args"] = {"check_same_thread": False}
+    connect_args: dict = {}
+    if "supabase.co" in database_url or "supabase.com" in database_url:
+        if "sslmode=" not in database_url:
+            connect_args["sslmode"] = "require"
+        if ":6543/" in database_url:
+            connect_args["prepare_threshold"] = None
 
-engine = create_engine(database_url, **_engine_kwargs)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    return create_engine(
+        database_url,
+        pool_pre_ping=True,
+        pool_recycle=300,
+        connect_args=connect_args,
+    )
+
+
+engine = _build_engine()
+SessionLocal = (
+    sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    if engine is not None
+    else None
+)
 
 
 def get_db() -> Generator[Session, None, None]:
-    """Yield a database session and close it after the request."""
+    """Yield a Postgres database session and close it after the request."""
+    if SessionLocal is None:
+        raise RuntimeError("DATABASE_URL is not configured")
     db = SessionLocal()
     try:
         yield db

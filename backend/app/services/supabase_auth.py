@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -7,6 +8,8 @@ from fastapi import HTTPException, status
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import Settings
+
+logger = logging.getLogger(__name__)
 
 
 class SupabaseUser(BaseModel):
@@ -56,6 +59,7 @@ class SupabaseAuthVerifier:
                     },
                 )
         except httpx.HTTPError as exc:
+            logger.warning("Supabase auth POST %s failed: %r", path, exc)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Authentication service is unavailable",
@@ -131,6 +135,7 @@ class SupabaseAuthVerifier:
                     json=payload,
                 )
         except httpx.HTTPError as exc:
+            logger.warning("Supabase auth POST %s failed: %r", path, exc)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Authentication service is unavailable",

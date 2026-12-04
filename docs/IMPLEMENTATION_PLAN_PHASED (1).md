@@ -14,7 +14,7 @@ Round 1 Dev Assignment (Techmiss3). Logged-in user submits 10 texts (150–250 w
 |---|---|---|---|---|
 | 1 | Foundation: tools, repo, database | 0, 1, 2 | 4 h | ☑ |
 | 2 | Core + Auth API | 3, 4 | 5 h | ☑ |
-| 3 | AI service + Submissions API | 5, 6, 7 | 8 h | ☐ |
+| 3 | AI service + Submissions API | 5, 6, 7 | 8 h | ☑ |
 | 4 | Frontend foundation + Auth UI | 8, 9 | 6 h | ☐ |
 | 5 | Input, result and history screens | 10, 11 | 7 h | ☐ |
 | 6 | Polish: states, a11y, responsive, dark | 12 | 3 h | ☐ |
@@ -299,35 +299,35 @@ Implement `services/ai_service.py` — `analyze(texts) -> (text, model)`:
 
 ### 3b. Submissions API
 Tests first (`tests/test_submissions.py`, AI mocked):
-- [ ] no cookie → 401
-- [ ] 9 or 11 items → 422
-- [ ] item with 149 or 251 words → 422 (error says which position)
-- [ ] item over max chars → 422
-- [ ] valid → 201 with analysis, rows stored (1 submission, 10 items, 1 analysis)
-- [ ] AI failure → 503/504 and **zero** rows stored
-- [ ] same 10 texts again → AI not called (cache), new submission still created
-- [ ] `GET /submissions` returns only my rows, newest first, paginated
-- [ ] `GET /submissions/{id}` of another user → 404; own → items ordered by position
-- [ ] rate limit → 429 after N requests
+- [x] no cookie → 401
+- [x] 9 or 11 items → 422
+- [x] item with 149 or 251 words → 422 (error says which position)
+- [x] item over max chars → 422
+- [x] valid → 201 with analysis, rows stored (1 submission, 10 items, 1 analysis)
+- [x] AI failure → 503/504 and **zero** rows stored
+- [x] same 10 texts again → AI not called (cache), new submission still created
+- [x] `GET /submissions` returns only my rows, newest first, paginated
+- [x] `GET /submissions/{id}` of another user → 404; own → items ordered by position
+- [x] rate limit → 429 after N requests
 
 Implement (Swagger metadata and example payloads written with each endpoint):
-- [ ] `schemas/submission.py`: `SubmissionIn(texts: list[str])` with exact length 10 + per-item validator (150–250 words); `SubmissionOut`, `SubmissionListOut`, `AnalysisOut`
-- [ ] `services/submission_service.py`: normalize texts (trim, collapse whitespace) → `sha256(json.dumps(normalized))` → cache lookup → AI → single transaction insert
-- [ ] Cache lookup: find latest `analyses` joined to a `submissions` with same `content_hash`; reuse `analysis_text` + `model_used`
-- [ ] `routers/submissions.py` (POST, GET list with `limit`/`offset`, GET by id)
-- [ ] Include an `analysis` preview in the list response so the history page needs only one request
-- [ ] Rate limit with `slowapi`: custom `key_func` that decodes the cookie to `user_id`, falls back to IP
-- [ ] Error handlers: `AIUnavailableError` → 503, `AITimeoutError` → 504, body `{"detail": "..."}`
+- [x] `schemas/submission.py`: `SubmissionIn(texts: list[str])` with exact length 10 + per-item validator (150–250 words); `SubmissionOut`, `SubmissionListOut`, `AnalysisOut`
+- [x] `services/submission_service.py`: normalize texts (trim, collapse whitespace) → `sha256(json.dumps(normalized))` → cache lookup → AI → single transaction insert
+- [x] Cache lookup: find latest `analyses` joined to a `submissions` with same `content_hash`; reuse `analysis_text` + `model_used`
+- [x] `routers/submissions.py` (POST, GET list with `limit`/`offset`, GET by id)
+- [x] Include an `analysis` preview in the list response so the history page needs only one request
+- [x] Rate limit with `slowapi`: custom `key_func` that decodes the cookie to `user_id`, falls back to IP
+- [x] Error handlers: `AIUnavailableError` → 503, `AITimeoutError` → 504, body `{"detail": "..."}`
 
 **Checkpoint:** in Swagger, a full flow works with real Gemini: signup → submit 10 texts → list → get by id.
 **Commit:** `feat(submissions): create list and detail with cache and rate limit`
 
 ### 3c. Backend wrap-up (short)
-- [ ] Tags: `auth`, `submissions`, `health`; app title, description, version
-- [ ] Input size guard (request body limit or char cap per text)
-- [ ] Logging: log errors, never secrets or texts
+- [x] Tags: `auth`, `submissions`, `health`; app title, description, version
+- [x] Input size guard (request body limit or char cap per text)
+- [x] Logging: log errors, never secrets or texts
 - [ ] `ruff check` + `ruff format` clean; whole test suite green
-- [ ] `Dockerfile` (slim Python, non-root, `CMD uvicorn … --host 0.0.0.0 --port ${PORT:-8000}`); optional `docker-compose.yml` with local Postgres
+- [x] `Dockerfile` (slim Python, non-root, `CMD uvicorn … --host 0.0.0.0 --port ${PORT:-8000}`); optional `docker-compose.yml` with local Postgres
 
 **Commit:** `docs(api): complete openapi metadata` and `chore: add dockerfile`
 
