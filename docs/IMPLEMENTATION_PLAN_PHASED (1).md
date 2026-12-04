@@ -2,7 +2,7 @@
 
 Round 1 Dev Assignment (Techmiss3). Logged-in user submits 10 texts (150–250 words each) → one AI analysis (≤100 words) → history.
 
-**How to use this file:** work top to bottom, one phase at a time. Each phase has one goal, grouped tasks, checkpoints (each with its own commit), and a final "Done when" check. Do not start the next phase until the check passes. Tick the boxes.
+**How to use this file:** work top to bottom, one phase at a time. Each phase has one goal, grouped tasks, checkpoints (each with its own commit), and a final "Done when" check. Do not start the next phase until the check passes. **Always tick the completed boxes (`[x]` / `☑`) here and append a summary to `docs/PROGRESS_LOG.md` as tasks finish.**
 
 **What changed:** the original 17 phases (0–16) are merged into 7. Nothing was dropped: every task, test list and commit still exists, now as a checkpoint inside its phase. Small commits stay small; only the stop-and-review gates are fewer.
 
@@ -12,8 +12,8 @@ Round 1 Dev Assignment (Techmiss3). Logged-in user submits 10 texts (150–250 w
 
 | # | Phase | Merges old | Est. | Status |
 |---|---|---|---|---|
-| 1 | Foundation: tools, repo, database | 0, 1, 2 | 4 h | ☐ |
-| 2 | Core + Auth API | 3, 4 | 5 h | ☐ |
+| 1 | Foundation: tools, repo, database | 0, 1, 2 | 4 h | ☑ |
+| 2 | Core + Auth API | 3, 4 | 5 h | ☑ |
 | 3 | AI service + Submissions API | 5, 6, 7 | 8 h | ☐ |
 | 4 | Frontend foundation + Auth UI | 8, 9 | 6 h | ☐ |
 | 5 | Input, result and history screens | 10, 11 | 7 h | ☐ |
@@ -40,7 +40,7 @@ Total ≈ 40 h. Plan 3 days: Phases 1–3 = backend, 4–6 = frontend, 7 = ship.
 | DB | Supabase Postgres (plain Postgres) | Free, relational, FK + constraints |
 | ORM | SQLAlchemy 2 + Alembic | Migrations = schema deliverable |
 | AI | Gemini Flash (free); Groq fallback | Free key. Model name in env |
-| Auth | Own JWT in httpOnly cookie + argon2 (`pwdlib`) | Real auth, XSS-safe, no bcrypt 72-byte limit |
+| Auth | Supabase Auth (proxied by FastAPI `/auth/*` into httpOnly cookie) | Managed hashing/auth in Supabase, XSS-safe cookie, Swagger `/docs` intact |
 | Hosting | Vercel (UI) + Render (API) | Free |
 | Bonus | slowapi, pytest, Docker, content-hash cache | Cheap bonus points |
 
@@ -76,7 +76,7 @@ AI fails → nothing saved, 503/504, UI keeps `localStorage` drafts.
 
 ### Schema
 ```
-users(id UUID PK, email UNIQUE, password_hash, created_at)
+users(id UUID PK, email UNIQUE, created_at)   -- synced with Supabase auth.users(id)
 
 submissions(id UUID PK, user_id FK→users CASCADE, content_hash, created_at)
 
@@ -108,8 +108,9 @@ Rules: 404 (not 403) for other users' data. Normalize email `strip().lower()`.
 Backend:
 ```
 DATABASE_URL=
-JWT_SECRET=
-JWT_EXPIRE_MINUTES=60
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+SUPABASE_JWT_SECRET=
 COOKIE_SECURE=true
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.5-flash
@@ -135,51 +136,49 @@ BACKEND_URL=http://localhost:8000
 **Goal:** accounts ready, clean repo, and the schema live in Supabase. Nothing later is blocked by setup.
 
 ### 1a. Accounts and tools
-- [ ] GitHub repo created (public or shared), empty
-- [ ] Supabase project created → copy **Session Pooler** connection string (port 5432) for migrations
-- [ ] Gemini API key from Google AI Studio (free)
-- [ ] Render and Vercel accounts connected to GitHub
-- [ ] Installed locally: Python 3.11+, Node 20+, git, Docker (optional), `uv` or `pip`
-- [ ] Agent skills installed:
+- [x] GitHub repo created (public or shared), empty
+- [x] Supabase project created → copy **Session Pooler** connection string (port 5432) for migrations
+- [x] Gemini API key from Google AI Studio (free)
+- [x] Render and Vercel accounts connected to GitHub
+- [x] Installed locally: Python 3.11+, Node 20+, git, Docker (optional), `uv` or `pip`
+- [x] Agent skills installed:
   ```
   /plugin marketplace add obra/superpowers-marketplace
   /plugin install superpowers@superpowers-marketplace
   /plugin marketplace add nextlevelbuilder/ui-ux-pro-max-skill
   /plugin install ui-ux-pro-max@ui-ux-pro-max-skill
   ```
-- [ ] `AGENTS.md` copied into repo root (and `CLAUDE.md` with `@AGENTS.md`)
-- [ ] Quick Gemini test: a 5-line Python script that prints a response. Delete it after.
+- [x] `AGENTS.md` copied into repo root (and `CLAUDE.md` with `@AGENTS.md`)
+- [x] Quick Gemini test: a 5-line Python script that prints a response. Delete it after.
 
 **Checkpoint:** you can call Gemini once with your key, and a DB client connects to Supabase. *(No commit.)*
 
 ### 1b. Repo scaffold
-- [ ] `git init`, add remote, first commit
-- [ ] Create folders:
+- [x] `git init`, add remote, first commit
+- [x] Create folders:
   ```
   text-analyzer/
-  ├── backend/   app/{core,models,schemas,routers,services}  tests/  alembic/
+  ├── backend/   app/{core,models,schemas,routers,services}  tests/  migrations/
   ├── frontend/
   ├── docs/
-  ├── AGENTS.md  README.md  .env.example  .gitignore
+  ├── AGENTS.md  CLAUDE.md  README.md  .env.example  .gitignore
   ```
-- [ ] `.gitignore`: `.env`, `.venv`, `__pycache__`, `node_modules`, `.next`, `*.pyc`
-- [ ] `backend/requirements.txt` (or `pyproject.toml`):
-  `fastapi, uvicorn[standard], sqlalchemy>=2, alembic, psycopg[binary], pydantic-settings, pyjwt, pwdlib[argon2], slowapi, google-genai, pytest, httpx, ruff`
-- [ ] Create venv, install, `uvicorn app.main:app --reload`
-- [ ] `.env.example` with all env var names (no values)
-- [ ] `GET /health` returns `{"status":"ok"}`
+- [x] `.gitignore`: `.env`, `.venv`, `__pycache__`, `node_modules`, `.next`, `*.pyc`
+- [x] `backend/requirements.txt` (or `pyproject.toml`):
+  `fastapi, uvicorn[standard], sqlalchemy>=2, psycopg[binary], pydantic-settings, pyjwt, slowapi, google-genai, pytest, httpx, ruff`
+- [x] Create venv (`%LOCALAPPDATA%\techmissthree-venv`), install, `uvicorn app.main:app --reload`
+- [x] `.env.example` with all env var names (no values)
+- [x] `GET /health` returns `{"status":"ok"}`
 
 **Checkpoint:** `/docs` opens locally, `/health` returns 200, `git status` shows no `.env`.
 **Commit:** `chore: scaffold repo and fastapi app`
 
 ### 1c. Database and migrations
-- [ ] `core/config.py` with `pydantic-settings` (reads env)
-- [ ] `core/db.py`: engine, `SessionLocal`, `get_db` dependency
-- [ ] Models: `User`, `Submission`, `SubmissionItem`, `Analysis` (UUID PKs, FKs with `ondelete="CASCADE"`, CHECK + UNIQUE constraints, indexes)
-- [ ] `alembic init`, set `env.py` to use `settings.DATABASE_URL` and model metadata
-- [ ] `alembic revision --autogenerate -m "initial schema"`, **read the generated file**, fix anything missing (CHECK constraints, indexes)
-- [ ] `alembic upgrade head`, verify tables in Supabase dashboard
-- [ ] Draw ER diagram (dbdiagram.io) → `docs/schema.png`
+- [x] `core/config.py` with `pydantic-settings` (reads env)
+- [x] `core/db.py`: engine, `SessionLocal`, `get_db` dependency
+- [x] Models: `User`, `Submission`, `SubmissionItem`, `Analysis` (UUID PKs, FKs with `ondelete="CASCADE"`, CHECK + UNIQUE constraints, indexes)
+- [x] SQL migration `backend/migrations/001_initial_schema.sql` (run in Supabase SQL Editor; Alembic removed per user preference)
+- [ ] Draw ER diagram (Supabase Schema Visualizer / dbdiagram.io) → `docs/schema.png`
 
 **Tip:** use the Session Pooler (5432) for migrations. For runtime on Render, pooled connection works; if you use port 6543 (transaction mode), disable prepared statements.
 
@@ -196,12 +195,12 @@ BACKEND_URL=http://localhost:8000
 
 ### 2a. `word_utils` + security (TDD)
 Write tests first (`tests/test_word_utils.py`):
-- [ ] `count_words("")` = 0, extra whitespace, newlines, unicode
-- [ ] under limit → unchanged (whitespace normalized)
-- [ ] over limit with sentence end → cut at last full sentence
-- [ ] over limit, no sentence end → hard cut at exactly 100
-- [ ] sentence end too early (< 50 words) → hard cut, not a tiny fragment
-- [ ] exactly 100 words → unchanged
+- [x] `count_words("")` = 0, extra whitespace, newlines, unicode
+- [x] under limit → unchanged (whitespace normalized)
+- [x] over limit with sentence end → cut at last full sentence
+- [x] over limit, no sentence end → hard cut at exactly 100
+- [x] sentence end too early (< 50 words) → hard cut, not a tiny fragment
+- [x] exactly 100 words → unchanged
 
 Then implement `services/word_utils.py`:
 ```python
@@ -224,8 +223,8 @@ def truncate_to_words(text: str, limit: int = 100) -> str:
 ```
 
 Also:
-- [ ] `core/security.py`: `hash_password`, `verify_password` (pwdlib argon2), `create_access_token`, `decode_token` (PyJWT, HS256, `sub`, `exp`)
-- [ ] Shared error handlers skeleton in `main.py`
+- [x] `services/supabase_auth.py`: async `httpx` `SupabaseAuthVerifier` calling Supabase GoTrue (`/auth/v1/signup`, `/auth/v1/token?grant_type=password`, `/auth/v1/logout`, `/auth/v1/user`)
+- [x] Shared error handlers / HTTPException responses in `routers/auth.py` and `main.py`
 
 **Checkpoint:** `pytest` green; truncation never returns > 100 words (add a property-style loop test with random text).
 **Commit:** `feat(core): word utils with truncation and security helpers`
@@ -233,31 +232,31 @@ Also:
 **Frontend note for later:** `countWords = t => t.trim() === "" ? 0 : t.trim().split(/\s+/).length` (empty string edge case).
 
 ### 2b. Auth API
-Tests first (`tests/test_auth.py`, use `TestClient`, test DB):
-- [ ] signup success → 201 + cookie set
-- [ ] duplicate email → 409
-- [ ] email normalized (`A@B.com` = `a@b.com`)
-- [ ] weak/short password or bad email → 422
-- [ ] login wrong password → 401 (same message as unknown email)
-- [ ] `/auth/me` without cookie → 401; with cookie → 200
-- [ ] logout clears cookie
+Tests first (`tests/test_auth.py`, use `TestClient`, test DB, mocked Supabase Auth HTTP calls):
+- [x] signup success → 201 + cookie set + `public.users` row synced
+- [x] duplicate email → 409
+- [x] email normalized (`A@B.com` = `a@b.com`)
+- [x] weak/short password or bad email → 422
+- [x] login wrong password → 401 (same message as unknown email)
+- [x] `/auth/me` without cookie → 401; with cookie → 200
+- [x] logout clears cookie
 
 Implement (with Swagger `response_model`, `status_code`, `responses`, summaries on each endpoint):
-- [ ] `schemas/auth.py` (`SignupIn` with `EmailStr`, password min 8; `UserOut` without hash)
-- [ ] `routers/auth.py`
-- [ ] Cookie helper:
+- [x] `schemas/auth.py` (`AuthCredentialsIn` with `EmailStr`, password min 8; `UserOut` with `id, email, created_at`)
+- [x] `routers/auth.py` (proxies signup/login/logout to Supabase Auth, syncs `public.users`, sets/clears `httpOnly` cookie)
+- [x] Cookie helper:
   ```python
   response.set_cookie(
       "access_token", token, httponly=True,
-      secure=settings.COOKIE_SECURE, samesite="lax",
-      max_age=settings.JWT_EXPIRE_MINUTES * 60, path="/",
+      secure=verifier.cookie_secure, samesite="lax",
+      max_age=3600, path="/",
   )
   ```
-- [ ] `core/deps.py`: `get_current_user` reads cookie, decodes, loads user, else 401
-- [ ] CORS: `allow_origins=[FRONTEND_ORIGIN]`, `allow_credentials=True`
-- [ ] Optional `scripts/seed_user.py`
+- [x] `core/deps.py`: `get_current_user` reads cookie (or Bearer fallback), verifies via Supabase `/auth/v1/user`, syncs/loads `public.users` row, else 401
+- [x] CORS: `allow_origins=[FRONTEND_ORIGIN]`, `allow_credentials=True`
+- [ ] Note: disable **Confirm email** in Supabase Auth → Providers → Email so signup returns a session immediately for E2E grading
 
-**Checkpoint:** in Swagger you can sign up, call `/auth/me`, log out. Passwords in DB look like `$argon2id$…`.
+**Checkpoint:** in Swagger you can sign up, call `/auth/me`, log out. User appears in both Supabase Auth and `public.users`.
 **Commit:** `feat(auth): signup login logout me with jwt cookie`
 
 **Phase 2 done when:** `pytest` is green and the auth loop works end to end in Swagger.
@@ -505,7 +504,7 @@ Practice answers (30–60 s each):
 | Abuse protection? | Key server-side only, auth required, per-user rate limit, input caps, hash cache |
 | Why this schema? / 1M users? | Normalized, constraints in DB. At scale: cursor pagination, partition/archive old rows, background queue for AI, Redis cache |
 | AI slow/fails? | 20s timeout, 1 retry + backoff, 503/504, nothing partially saved, drafts kept client-side |
-| Auth + tokens? | Argon2, JWT in httpOnly cookie (XSS-safe), short expiry, logout clears cookie, SameSite=Lax + same-origin proxy |
+| Auth + tokens? | Supabase Auth (GoTrue) proxied by FastAPI into `httpOnly` cookie (XSS-safe), verified via `SUPABASE_JWT_SECRET`, `SameSite=Lax` + same-origin proxy |
 | Another week? | Async job + streaming, refresh tokens, Playwright e2e, CI/CD, observability |
 
 Be ready to explain:
@@ -532,9 +531,9 @@ Be ready to explain:
 Use as the first message for each phase:
 
 ```
-Read AGENTS.md and IMPLEMENTATION_PLAN_PHASED.md.
+Read AGENTS.md, docs/DESIGN.md, and docs/IMPLEMENTATION_PLAN_PHASED (1).md.
 We are on Phase N. Use the brainstorming skill briefly, then writing-plans for this phase only.
-Work test-first. Go checkpoint by checkpoint: stop at each "Checkpoint", show me the commit message, and wait.
+Work test-first. Go checkpoint by checkpoint: stop at each "Checkpoint", check off completed items in docs/IMPLEMENTATION_PLAN_PHASED (1).md, update docs/PROGRESS_LOG.md, show me the commit message, and wait.
 Do not start the next phase.
 ```
 
@@ -557,3 +556,4 @@ Coordinate `frontend-design-deslop` (aesthetic, OKLCH tokens, `slop-checklist.md
 | Alembic can't connect | Using transaction pooler | Use Session Pooler (5432) for migrations |
 | Rate limit hits everyone | Keyed by proxy IP | Key by `user_id` |
 | Redirect loop on `/login` | Expired `access_token` cookie | Verify `/api/auth/me` (or token `exp`) before redirecting `/login` → `/new` |
+| Signup returns no session | Supabase "Confirm email" enabled | Disable Confirm email in Supabase → Auth → Providers → Email |

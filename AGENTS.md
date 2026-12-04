@@ -1,7 +1,7 @@
 # AGENTS.md — Text Analyzer App
 
 Instructions for AI coding agents (Claude Code, Codex, Cursor, etc.).
-Full plan: see `IMPLEMENTATION_PLAN.md`. Follow it. Do not change the stack without asking.
+Full plan: see `docs/IMPLEMENTATION_PLAN_PHASED (1).md` (and `docs/DESIGN.md` for UI tokens/rules). Follow them. Do not change the stack without asking.
 
 > Claude Code reads `CLAUDE.md`. Either copy this file to `CLAUDE.md` or create `CLAUDE.md` containing `@AGENTS.md`.
 
@@ -17,7 +17,7 @@ Logged-in user submits exactly 10 texts (150–250 words each). Backend sends th
 - Backend: FastAPI, SQLAlchemy 2, Alembic, Pydantic, slowapi
 - DB: Supabase Postgres
 - AI: Gemini Flash (model name from `GEMINI_MODEL` env)
-- Auth: own JWT in httpOnly cookie, argon2/bcrypt
+- Auth: Supabase Auth (proxied via FastAPI `/auth/*` into httpOnly cookie; verified via `SUPABASE_JWT_SECRET`)
 - Deploy: Vercel (UI), Render (API)
 
 ## 3. Hard rules
@@ -32,6 +32,7 @@ Logged-in user submits exactly 10 texts (150–250 words each). Backend sends th
 8. All endpoints need response models, status codes, and examples in Swagger.
 9. Small conventional commits (`feat(scope): …`, `fix:`, `test:`, `docs:`).
 10. Run tests + lint before every commit.
+11. **Track progress:** Check off finished items (`[x]` / `☑`) in `docs/IMPLEMENTATION_PLAN_PHASED (1).md` and append a brief entry to `docs/PROGRESS_LOG.md` as each task/phase completes.
 
 ---
 
