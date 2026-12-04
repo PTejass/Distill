@@ -16,7 +16,7 @@ Round 1 Dev Assignment (Techmiss3). Logged-in user submits 10 texts (150–250 w
 | 2 | Core + Auth API | 3, 4 | 5 h | ☑ |
 | 3 | AI service + Submissions API | 5, 6, 7 | 8 h | ☑ |
 | 4 | Frontend foundation + Auth UI | 8, 9 | 6 h | ☑ |
-| 5 | Input, result and history screens | 10, 11 | 7 h | ☐ |
+| 5 | Input, result and history screens | 10, 11 | 7 h | ☑ |
 | 6 | Polish: states, a11y, responsive, dark | 12 | 3 h | ☐ |
 | 7 | Ship: deploy, docs, interview prep | 13, 14, 15, 16 | 8 h | ☐ |
 
@@ -375,36 +375,36 @@ Implement (Swagger metadata and example payloads written with each endpoint):
 **Goal:** the complete user flow in the UI. Most UX points live here.
 
 ### 5a. Input screen (`/new`)
-- [ ] Layout: sticky top bar (title, "X/10 ready", progress bar, **Analyze** button); grid of 10 cards (2 cols ≥1024px, 1 col below)
-- [ ] Each card: label "Text N", textarea (min-h 160px, auto-grow), counter chip bottom-right
-- [ ] Counter states: grey `<150`, green `150–250`, red `>250`; chip text e.g. `123 / 150–250`; `aria-live="polite"`
-- [ ] Inline messages after blur or submit attempt: "Add 27 more words" / "Remove 12 words"
-- [ ] Analyze disabled until all valid; tooltip/helper shows why ("3 boxes need attention")
-- [ ] Autosave to `localStorage` (debounced ~500ms, keyed per user or cleared on logout); restore on load; clear after success
-- [ ] "Fill sample text" button: fills 10 valid sample texts (store in `lib/sample-texts.ts`, each 150–250 words, different topics)
-- [ ] Submit: POST `/api/submissions` with `{texts: [...]}`
-- [ ] While waiting: overlay with spinner + "Analyzing your texts…", focus moved, no double submit, button disabled
-- [ ] Success → toast "Analysis ready" → navigate to `/result/[id]`
-- [ ] Errors: 422 (map back to the failing box), 429 ("Too many requests. Try again in X"), 503/504 ("Analysis timed out. Your texts are saved. Try again."), network error. Drafts remain.
+- [x] Layout: sticky top bar (title, "X/10 ready", progress bar, **Analyze** button); grid of 10 cards (2 cols ≥1024px, 1 col below)
+- [x] Each card: label "Text N", textarea (min-h 160px, auto-grow), counter chip bottom-right
+- [x] Counter states: grey `<150`, green `150–250`, red `>250`; chip text e.g. `123 / 150–250`; `aria-live="polite"`
+- [x] Inline messages after blur or submit attempt: "Add 27 more words" / "Remove 12 words"
+- [x] Analyze disabled until all valid; tooltip/helper shows why ("3 boxes need attention")
+- [x] Autosave to `localStorage` (debounced ~500ms, keyed per user or cleared on logout); restore on load; clear after success
+- [x] "Fill sample text" button: fills 10 valid sample texts (store in `lib/sample-texts.ts`, each 150–250 words, different topics)
+- [x] Submit: POST `/api/submissions` with `{texts: [...]}`
+- [x] While waiting: overlay with spinner + "Analyzing your texts…", focus moved, no double submit, button disabled
+- [x] Success → toast "Analysis ready" → navigate to `/result/[id]`
+- [x] Errors: 422 (map back to the failing box), 429 ("Too many requests. Try again in X"), 503/504 ("Analysis timed out. Your texts are saved. Try again."), network error. Drafts remain.
 
 **Checkpoint:** paste 10 texts, see counters, submit, land on result; killing the backend shows a clean error and keeps the drafts after reload.
 **Commit:** `feat(ui): input screen with counters, autosave and submit flow`
 
 ### 5b. Result and history
 **`/result/[id]`**
-- [ ] Fetch `GET /api/submissions/{id}`; 404 → friendly not-found state
-- [ ] Large analysis card (`max-w-prose`, Newsreader), word-count badge, model badge, date
-- [ ] Copy button (toast "Copied")
-- [ ] Collapsible "Your 10 texts" section (read-only, ordered)
-- [ ] Links: "New analysis", "View history"
+- [x] Fetch `GET /api/submissions/{id}`; 404 → friendly not-found state
+- [x] Large analysis card (`max-w-prose`, Newsreader), word-count badge, model badge, date
+- [x] Copy button (toast "Copied")
+- [x] Collapsible "Your 10 texts" section (read-only, ordered)
+- [x] Links: "New analysis", "View history"
 
 **`/history`**
-- [ ] Fetch `GET /api/submissions?limit=10&offset=…`
-- [ ] Card list: date, first ~15 words of analysis, word badge → click opens `/result/[id]`
-- [ ] Pagination or "Load more"
-- [ ] Skeletons while loading
-- [ ] Empty state: one sentence + "Create your first analysis"
-- [ ] Error state with Retry
+- [x] Fetch `GET /api/submissions?limit=10&offset=…`
+- [x] Card list: date, first ~15 words of analysis, word badge → click opens `/result/[id]`
+- [x] Pagination or "Load more"
+- [x] Skeletons while loading
+- [x] Empty state: one sentence + "Create your first analysis"
+- [x] Error state with Retry
 
 **Checkpoint:** submit twice → both appear in history, newest first, each opens correctly.
 **Commit:** `feat(ui): result and history pages`

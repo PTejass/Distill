@@ -48,4 +48,9 @@
 
 ### Next
 - Run `backend/migrations/002_rpc_create_submission.sql` in Supabase SQL Editor and add `SUPABASE_SERVICE_ROLE_KEY` to `.env` & Render.
-- **Phase 5:** Input (`/new` 10-box workspace), Result (`/result/[id]`), and History (`/history`).
+- **Phase 5 — Input, Result, and History Screens (Done):**
+  - Created `frontend/lib/sample-texts.ts` (10 distinct sample texts, verified 150–157 words each) and `frontend/components/text-box-card.tsx` (auto-grow, `tabular-nums` counter chips, `aria-live="polite"`, inline blur/submit validation).
+  - Implemented `frontend/app/(app)/new/page.tsx` (sticky command bar, `"X/10 ready"` progress, per-user `localStorage` autosave, `"Fill sample text"`, `"Clear"`, accessible `"Analyzing your texts…"` overlay, and 422/429/503/504 error handling).
+  - Implemented `frontend/app/(app)/result/[id]/page.tsx` (`Newsreader` analysis spotlight, word/model/date badges, Copy button, collapsible 10 texts, 404/error states) and `frontend/app/(app)/history/page.tsx` (paginated list, skeletons, empty state, error retry).
+  - Verified `npm run build` in `frontend/` passes cleanly.
+- **Next (Phase 6 & 7):** Accessibility/responsive/slop-audit polish, then Vercel + Render deployment & README.

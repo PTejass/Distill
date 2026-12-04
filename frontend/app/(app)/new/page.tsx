@@ -1,12 +1,303 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Loader2, Sparkles, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { ApiError, authApi, submissionsApi } from "@/lib/api";
+import { SAMPLE_TEXTS } from "@/lib/sample-texts";
+import { countWords, getWordStatus, REQUIRED_TEXT_COUNT } from "@/lib/words";
+import { TextBoxCard } from "@/components/text-box-card";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+
+const EMPTY_TEXTS = (): string[] => Array.from({ length: REQUIRED_TEXT_COUNT }, () => "");
+
 export default function NewAnalysisPage() {
+  const router = useRouter();
+  const [texts, setTexts] = useState<string[]>(EMPTY_TEXTS);
+  const [touched, setTouched] = useState<boolean[]>(() =>
+    Array.from({ length: REQUIRED_TEXT_COUNT }, () => false)
+  );
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [boxErrors, setBoxErrors] = useState<Record<number, string>>({});
+  const [draftKey, setDraftKey] = useState<string | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    authApi.health().catch(() => undefined);
+    authApi
+      .me()
+      .then((user) => {
+        const key = `text-analyzer:drafts:${user.id}`;
+        setDraftKey(key);
+        try {
+          const saved = localStorage.getItem(key);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed) && parsed.length === REQUIRED_TEXT_COUNT) {
+              setTexts(parsed.map((item) => (typeof item === "string" ? item : "")));
+            }
+          }
+        } catch {
+          // Ignore malformed localStorage drafts.
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!draftKey) return;
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(draftKey, JSON.stringify(texts));
+      } catch {
+        // Ignore storage quota errors.
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [draftKey, texts]);
+
+  useEffect(() => {
+    if (isSubmitting) {
+      overlayRef.current?.focus();
+    }
+  }, [isSubmitting]);
+
+  const readyCount = useMemo(
+    () => texts.filter((text) => getWordStatus(countWords(text)) === "ready").length,
+    [texts]
+  );
+  const allReady = readyCount === REQUIRED_TEXT_COUNT;
+  const remainingCount = REQUIRED_TEXT_COUNT - readyCount;
+
+  function handleTextChange(index: number, nextValue: string) {
+    setTexts((prev) => {
+      const copy = [...prev];
+      copy[index] = nextValue;
+      return copy;
+    });
+    if (boxErrors[index]) {
+      setBoxErrors((prev) => {
+        const copy = { ...prev };
+        delete copy[index];
+        return copy;
+      });
+    }
+  }
+
+  function handleTextBlur(index: number) {
+    setTouched((prev) => {
+      if (prev[index]) return prev;
+      const copy = [...prev];
+      copy[index] = true;
+      return copy;
+    });
+  }
+
+  function handleFillSamples() {
+    setTexts([...SAMPLE_TEXTS]);
+    setTouched(Array.from({ length: REQUIRED_TEXT_COUNT }, () => false));
+    setSubmitAttempted(false);
+    setSubmitError(null);
+    setBoxErrors({});
+    toast.info("Loaded 10 sample texts");
+  }
+
+  function handleClear() {
+    setTexts(EMPTY_TEXTS());
+    setTouched(Array.from({ length: REQUIRED_TEXT_COUNT }, () => false));
+    setSubmitAttempted(false);
+    setSubmitError(null);
+    setBoxErrors({});
+    if (draftKey) {
+      localStorage.removeItem(draftKey);
+    }
+    toast.info("Drafts cleared");
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitAttempted(true);
+    setSubmitError(null);
+    setBoxErrors({});
+
+    if (!allReady || isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      const result = await submissionsApi.create(texts);
+      if (draftKey) {
+        localStorage.removeItem(draftKey);
+      }
+      toast.success("Analysis ready");
+      router.push(`/result/${result.id}`);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        if (err.status === 422) {
+          const match = /Text\s+(\d+)/i.exec(err.message);
+          if (match) {
+            const idx = Number(match[1]) - 1;
+            if (idx >= 0 && idx < REQUIRED_TEXT_COUNT) {
+              setBoxErrors({ [idx]: err.message });
+            }
+          }
+          setSubmitError(err.message);
+        } else if (err.status === 429) {
+          setSubmitError("Rate limit reached. Your texts are saved — try again later.");
+          toast.error("Too many requests");
+        } else if (err.status === 503 || err.status === 504) {
+          setSubmitError(
+            err.status === 504
+              ? "Analysis timed out. Your texts are saved. Try again."
+              : "AI service is temporarily unavailable. Your texts are saved. Try again."
+          );
+          toast.error("Analysis failed");
+        } else {
+          setSubmitError(err.message);
+          toast.error("Submission failed");
+        }
+      } else {
+        setSubmitError("Network error. Your texts are saved. Try again.");
+        toast.error("Network error");
+      }
+      setIsSubmitting(false);
+    }
+  }
+
   return (
-    <section id="new-analysis-workspace" className="space-y-4">
-      <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
-        New analysis
-      </h1>
-      <p className="text-sm text-muted-foreground">
-        Workspace ready. The 10-text editor and live word counters will be built in Phase 5.
-      </p>
+    <section id="new-analysis-workspace" className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div
+          id="new-sticky-bar"
+          className="sticky top-0 z-20 -mx-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-xs sm:-mx-6 sm:px-6"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1.5">
+              <div className="flex items-baseline gap-3">
+                <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+                  New analysis
+                </h1>
+                <span
+                  id="ready-counter"
+                  className="font-mono text-xs tabular-nums text-muted-foreground"
+                >
+                  {readyCount}/{REQUIRED_TEXT_COUNT} ready
+                </span>
+              </div>
+              <Progress
+                id="ready-progress-bar"
+                value={(readyCount / REQUIRED_TEXT_COUNT) * 100}
+                className="h-1.5 w-full sm:w-64"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                id="fill-sample-btn"
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleFillSamples}
+                disabled={isSubmitting}
+                className="min-h-11 sm:min-h-9"
+              >
+                <Sparkles className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+                Fill sample text
+              </Button>
+
+              <Button
+                id="clear-drafts-btn"
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleClear}
+                disabled={isSubmitting}
+                className="min-h-11 sm:min-h-9"
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+                Clear
+              </Button>
+
+              <Button
+                id="analyze-submit-btn"
+                type="submit"
+                disabled={!allReady || isSubmitting}
+                title={
+                  allReady
+                    ? "Analyze all 10 texts"
+                    : `${remainingCount} ${remainingCount === 1 ? "box needs" : "boxes need"} attention`
+                }
+                className="min-h-11 sm:min-h-9"
+              >
+                {isSubmitting ? "Analyzing…" : "Analyze"}
+              </Button>
+            </div>
+          </div>
+
+          {!allReady && (
+            <p id="submit-helper-text" className="mt-2 text-xs text-muted-foreground">
+              {remainingCount} {remainingCount === 1 ? "box needs" : "boxes need"} 150–250 words
+              before you can analyze.
+            </p>
+          )}
+        </div>
+
+        {submitError && (
+          <div
+            id="submit-error-banner"
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          >
+            {submitError}
+          </div>
+        )}
+
+        <div id="text-boxes-grid" className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {texts.map((text, index) => (
+            <TextBoxCard
+              key={index}
+              index={index}
+              value={text}
+              showError={submitAttempted || touched[index]}
+              serverError={boxErrors[index]}
+              onChange={handleTextChange}
+              onBlur={handleTextBlur}
+            />
+          ))}
+        </div>
+      </form>
+
+      {isSubmitting && (
+        <div
+          id="analyzing-overlay"
+          ref={overlayRef}
+          tabIndex={-1}
+          role="status"
+          aria-live="assertive"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 px-4 backdrop-blur-xs"
+        >
+          <div className="w-full max-w-sm rounded-md border border-border bg-card p-6 text-center shadow-lg">
+            <Loader2
+              className="mx-auto h-7 w-7 animate-spin text-primary"
+              strokeWidth={1.5}
+            />
+            <p className="mt-3 font-display text-xl font-medium text-foreground">
+              Analyzing your texts…
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Synthesizing themes, tone, and key takeaways into ≤100 words.
+            </p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
