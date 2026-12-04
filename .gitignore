@@ -1,0 +1,37 @@
+# Environment variables & secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Python / FastAPI
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node / Next.js / Playwright
+node_modules/
+.next/
+out/
+build/
+dist/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Logs & databases
+*.log
+*.sqlite
+*.db
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
