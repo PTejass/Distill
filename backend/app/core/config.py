@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     SUPABASE_JWT_SECRET: str = "dev-secret-change-in-production"
     COOKIE_SECURE: bool = True
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = ""
     AI_TIMEOUT_SECONDS: int = 20
