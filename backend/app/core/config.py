@@ -16,10 +16,9 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    DATABASE_URL: str = ""
     SUPABASE_URL: str = ""
     SUPABASE_ANON_KEY: str = ""
-    SUPABASE_JWT_SECRET: str = "dev-secret-change-in-production"
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
     COOKIE_SECURE: bool = True
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"

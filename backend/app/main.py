@@ -9,6 +9,7 @@ from app.core.rate_limit import limiter
 from app.routers import auth, submissions
 from app.services.ai_service import AITimeoutError, AIUnavailableError, GeminiAnalysisService
 from app.services.supabase_auth import SupabaseAuthVerifier
+from app.services.supabase_rest import DatabaseUnavailableError, SupabaseRestClient
 
 
 class HealthResponse(BaseModel):
@@ -27,6 +28,7 @@ def create_app() -> FastAPI:
     )
 
     application.state.auth_verifier = SupabaseAuthVerifier(settings)
+    application.state.supabase_rest = SupabaseRestClient(settings)
     application.state.ai_service = GeminiAnalysisService(settings)
     application.state.limiter = limiter
 
@@ -37,6 +39,10 @@ def create_app() -> FastAPI:
     @application.exception_handler(AITimeoutError)
     async def ai_timeout_handler(_: Request, exc: AITimeoutError) -> JSONResponse:
         return JSONResponse(status_code=504, content={"detail": str(exc)})
+
+    @application.exception_handler(DatabaseUnavailableError)
+    async def db_unavailable_handler(_: Request, exc: DatabaseUnavailableError) -> JSONResponse:
+        return JSONResponse(status_code=503, content={"detail": str(exc)})
 
     @application.exception_handler(RateLimitExceeded)
     async def rate_limit_handler(_: Request, exc: RateLimitExceeded) -> JSONResponse:

@@ -32,5 +32,20 @@
 - Implemented `backend/app/schemas/submission.py`, `backend/app/services/submission_service.py` (SHA-256 `content_hash` cache + atomic single-transaction insert), `backend/app/core/rate_limit.py` (per-user `slowapi` key), `backend/app/routers/submissions.py` (`POST /submissions`, `GET /submissions`, `GET /submissions/{id}`), exception handlers in `backend/app/main.py`, and `backend/Dockerfile`.
 - Verified full backend suite (`pytest -v`): **25 passed** (`test_phase1_smoke.py`, `test_word_utils.py`, `test_auth.py`, `test_ai_service.py`, `test_submissions.py`).
 
+### Phase 4 — Frontend Foundation + Auth UI (Done)
+- Scaffolded `frontend/` with Next.js App Router, TypeScript, Tailwind CSS v4, and shadcn/ui (`button`, `input`, `textarea`, `card`, `badge`, `skeleton`, `sonner`, `dialog`, `dropdown-menu`, `sheet`, `progress`, `label`) + `zod`, `react-hook-form`, `@hookform/resolvers`, `lucide-react`.
+- Applied `docs/DESIGN.md` Minimalist Ink OKLCH light/dark tokens in `frontend/app/globals.css` and loaded `Newsreader`, `Plus Jakarta Sans`, and `JetBrains Mono` in `frontend/app/layout.tsx`.
+- Configured `/api/*` rewrite proxy in `frontend/next.config.ts`, `frontend/lib/api.ts`, and `frontend/lib/words.ts`.
+- Implemented `(auth)/login`, `(auth)/signup`, `middleware.ts`, root `/` redirect, `(app)` layout + `Navbar` (with theme toggle, user menu, logout, and mobile `<Sheet>`), `loading.tsx`, and `error.tsx`.
+- Verified `npm run build` in `frontend/` passes cleanly.
+
+- **Phase 4:** Frontend foundation (`Next.js`, Tailwind, shadcn/ui, `DESIGN.md` OKLCH tokens, `/api/*` rewrite proxy) + Auth UI (`/login`, `/signup`, `middleware.ts`, Navbar) — done (`npm run build` passed).
+
+### Architecture Update (Supabase PostgREST + RPC)
+- Switched database access from SQLAlchemy/`DATABASE_URL` (TCP port 5432) to **Supabase PostgREST over HTTPS (`443`)** (`backend/app/services/supabase_rest.py`), matching GreenDex.
+- Added atomic transaction RPC migration `backend/migrations/002_rpc_create_submission.sql` (`create_submission_with_analysis`) so submission + 10 items + analysis persist atomically.
+- Removed SQLAlchemy (`db.py`, `models/`); verified full backend suite (`pytest -v`): **25 passed**.
+
 ### Next
-- **Phase 4:** Frontend foundation (`Next.js`, Tailwind, shadcn/ui, `DESIGN.md` OKLCH tokens, `/api/*` rewrite proxy) + Auth UI (`/login`, `/signup`, `middleware.ts`, Navbar).
+- Run `backend/migrations/002_rpc_create_submission.sql` in Supabase SQL Editor and add `SUPABASE_SERVICE_ROLE_KEY` to `.env` & Render.
+- **Phase 5:** Input (`/new` 10-box workspace), Result (`/result/[id]`), and History (`/history`).

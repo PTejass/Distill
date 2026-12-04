@@ -1,24 +1,23 @@
 import json
 import uuid
 from collections.abc import Generator
+from datetime import datetime, timezone
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.core.config import Settings
-from app.core.db import Base, get_db
 from app.main import create_app
 from app.services.supabase_auth import SupabaseAuthVerifier
+from app.services.supabase_rest import SupabaseRestClient
 
 
 def _make_mock_transport() -> httpx.MockTransport:
-    """Create a stateful mock Supabase GoTrue transport for auth tests."""
-    users_by_email: dict[str, dict[str, str]] = {}
-    tokens_by_value: dict[str, dict[str, str]] = {}
+    """Create a stateful mock Supabase GoTrue + PostgREST transport for auth tests."""
+    auth_users: dict[str, dict[str, str]] = {}
+    tokens: dict[str, dict[str, str]] = {}
+    public_users: dict[str, dict[str, str]] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -28,19 +27,15 @@ def _make_mock_transport() -> httpx.MockTransport:
         if request.method == "POST" and path == "/auth/v1/signup":
             body = json.loads(request.content.decode("utf-8"))
             email = body["email"].lower()
-            if email in users_by_email:
+            if email in auth_users:
                 return httpx.Response(
                     422,
                     json={"error_code": "user_already_exists", "msg": "User already registered"},
                 )
             user_id = str(uuid.uuid4())
             token = f"tok-{user_id}"
-            users_by_email[email] = {
-                "id": user_id,
-                "email": email,
-                "password": body["password"],
-            }
-            tokens_by_value[token] = {"id": user_id, "email": email}
+            auth_users[email] = {"id": user_id, "email": email, "password": body["password"]}
+            tokens[token] = {"id": user_id, "email": email}
             return httpx.Response(
                 200,
                 json={
@@ -53,7 +48,7 @@ def _make_mock_transport() -> httpx.MockTransport:
         if request.method == "POST" and full_path == "/auth/v1/token?grant_type=password":
             body = json.loads(request.content.decode("utf-8"))
             email = body["email"].lower()
-            record = users_by_email.get(email)
+            record = auth_users.get(email)
             if not record or record["password"] != body["password"]:
                 return httpx.Response(
                     400,
@@ -63,7 +58,7 @@ def _make_mock_transport() -> httpx.MockTransport:
                     },
                 )
             token = f"tok-{record['id']}"
-            tokens_by_value[token] = {"id": record["id"], "email": email}
+            tokens[token] = {"id": record["id"], "email": email}
             return httpx.Response(
                 200,
                 json={
@@ -74,15 +69,27 @@ def _make_mock_transport() -> httpx.MockTransport:
             )
 
         if request.method == "GET" and path == "/auth/v1/user":
-            auth = request.headers.get("Authorization", "")
-            token = auth.removeprefix("Bearer ").strip()
-            user = tokens_by_value.get(token)
+            token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+            user = tokens.get(token)
             if not user:
                 return httpx.Response(401, json={"msg": "Invalid token"})
             return httpx.Response(200, json=user)
 
         if request.method == "POST" and path == "/auth/v1/logout":
             return httpx.Response(204)
+
+        if request.method == "POST" and path == "/rest/v1/users":
+            body = json.loads(request.content.decode("utf-8"))
+            uid = body["id"]
+            existing = public_users.get(uid)
+            row = existing or {
+                "id": uid,
+                "email": body["email"],
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            }
+            row["email"] = body["email"]
+            public_users[uid] = row
+            return httpx.Response(201, json=[row])
 
         return httpx.Response(404, json={"msg": "Not found"})
 
@@ -91,33 +98,18 @@ def _make_mock_transport() -> httpx.MockTransport:
 
 @pytest.fixture()
 def client() -> Generator[TestClient, None, None]:
-    """Provide a FastAPI TestClient backed by in-memory SQLite and mocked Supabase."""
-    engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    Base.metadata.create_all(engine)
-    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-
+    """Provide a FastAPI TestClient backed by mocked Supabase Auth + PostgREST."""
     app = create_app()
     test_settings = Settings(
         SUPABASE_URL="https://example.supabase.co",
         SUPABASE_ANON_KEY="test-anon-key",
+        SUPABASE_SERVICE_ROLE_KEY="test-service-key",
         COOKIE_SECURE=False,
     )
-    app.state.auth_verifier = SupabaseAuthVerifier(
-        test_settings, transport=_make_mock_transport()
-    )
+    transport = _make_mock_transport()
+    app.state.auth_verifier = SupabaseAuthVerifier(test_settings, transport=transport)
+    app.state.supabase_rest = SupabaseRestClient(test_settings, transport=transport)
 
-    def override_get_db() -> Generator[Session, None, None]:
-        db = TestingSession()
-        try:
-            yield db
-        finally:
-            db.close()
-
-    app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as test_client:
         yield test_client
 
@@ -134,8 +126,7 @@ def test_signup_normalizes_email_and_sets_cookie(client: TestClient) -> None:
 def test_signup_duplicate_returns_409(client: TestClient) -> None:
     payload = {"email": "dup@example.com", "password": "Password123"}
     assert client.post("/auth/signup", json=payload).status_code == 201
-    dup_res = client.post("/auth/signup", json=payload)
-    assert dup_res.status_code == 409
+    assert client.post("/auth/signup", json=payload).status_code == 409
 
 
 def test_signup_validation_errors(client: TestClient) -> None:

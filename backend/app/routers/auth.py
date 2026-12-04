@@ -2,19 +2,18 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy.orm import Session
 
-from app.core.db import get_db
 from app.core.deps import (
     AUTH_COOKIE_NAME,
     extract_access_token,
     get_auth_verifier,
     get_current_user,
+    get_supabase_rest,
     sync_user_profile,
 )
-from app.models import User
 from app.schemas.auth import AuthCredentialsIn, AuthResponse, ErrorOut, UserOut
 from app.services.supabase_auth import SupabaseAuthVerifier
+from app.services.supabase_rest import SupabaseRestClient
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -65,14 +64,14 @@ def _extract_user_from_payload(data: dict[str, Any], fallback_email: str) -> tup
 async def signup(
     body: AuthCredentialsIn,
     response: Response,
-    db: Session = Depends(get_db),
     verifier: SupabaseAuthVerifier = Depends(get_auth_verifier),
+    rest: SupabaseRestClient = Depends(get_supabase_rest),
 ) -> AuthResponse:
-    """Register a user in Supabase Auth, mirror profile locally, and set httpOnly cookie."""
+    """Register a user in Supabase Auth, mirror profile via PostgREST, and set httpOnly cookie."""
     normalized_email = body.email.strip().lower()
     data = await verifier.signup(normalized_email, body.password)
     user_id, email = _extract_user_from_payload(data, normalized_email)
-    user = sync_user_profile(db, user_id, email)
+    user = await sync_user_profile(rest, user_id, email)
 
     access_token = data.get("access_token")
     if isinstance(access_token, str) and access_token:
@@ -81,7 +80,7 @@ async def signup(
         _set_auth_cookie(response, access_token, secure=verifier.cookie_secure, max_age=max_age)
 
     return AuthResponse(
-        user=UserOut.model_validate(user),
+        user=user,
         requires_email_confirmation=not bool(access_token),
     )
 
@@ -100,8 +99,8 @@ async def signup(
 async def login(
     body: AuthCredentialsIn,
     response: Response,
-    db: Session = Depends(get_db),
     verifier: SupabaseAuthVerifier = Depends(get_auth_verifier),
+    rest: SupabaseRestClient = Depends(get_supabase_rest),
 ) -> AuthResponse:
     """Authenticate via Supabase Auth and set the httpOnly session cookie."""
     normalized_email = body.email.strip().lower()
@@ -114,12 +113,12 @@ async def login(
         )
 
     user_id, email = _extract_user_from_payload(data, normalized_email)
-    user = sync_user_profile(db, user_id, email)
+    user = await sync_user_profile(rest, user_id, email)
     expires_in = data.get("expires_in")
     max_age = int(expires_in) if isinstance(expires_in, int) and expires_in > 0 else 3600
     _set_auth_cookie(response, access_token, secure=verifier.cookie_secure, max_age=max_age)
 
-    return AuthResponse(user=UserOut.model_validate(user), requires_email_confirmation=False)
+    return AuthResponse(user=user, requires_email_confirmation=False)
 
 
 @router.post(
@@ -133,7 +132,7 @@ async def login(
 async def logout(
     request: Request,
     response: Response,
-    _: User = Depends(get_current_user),
+    _: UserOut = Depends(get_current_user),
     verifier: SupabaseAuthVerifier = Depends(get_auth_verifier),
 ) -> Response:
     """Revoke Supabase session (best-effort) and clear the httpOnly cookie."""
@@ -154,6 +153,6 @@ async def logout(
         401: {"model": ErrorOut, "description": "Authentication required"},
     },
 )
-async def me(current_user: User = Depends(get_current_user)) -> UserOut:
+async def me(current_user: UserOut = Depends(get_current_user)) -> UserOut:
     """Return the currently authenticated user's profile."""
-    return UserOut.model_validate(current_user)
+    return current_user

@@ -1,11 +1,10 @@
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy.orm import Session
 
-from app.core.db import get_db
-from app.models import User
+from app.schemas.auth import UserOut
 from app.services.supabase_auth import SupabaseAuthVerifier
+from app.services.supabase_rest import SupabaseRestClient
 
 AUTH_COOKIE_NAME = "access_token"
 
@@ -13,6 +12,11 @@ AUTH_COOKIE_NAME = "access_token"
 def get_auth_verifier(request: Request) -> SupabaseAuthVerifier:
     """Retrieve the configured SupabaseAuthVerifier from app state."""
     return request.app.state.auth_verifier
+
+
+def get_supabase_rest(request: Request) -> SupabaseRestClient:
+    """Retrieve the configured SupabaseRestClient from app state."""
+    return request.app.state.supabase_rest
 
 
 def extract_access_token(request: Request) -> str | None:
@@ -28,30 +32,22 @@ def extract_access_token(request: Request) -> str | None:
     return None
 
 
-def sync_user_profile(db: Session, user_id: UUID, email: str) -> User:
-    """Ensure a local public.users row exists for a Supabase Auth user."""
-    normalized_email = email.strip().lower()
-    user = db.get(User, user_id)
-    if user is not None:
-        if user.email != normalized_email:
-            user.email = normalized_email
-            db.commit()
-            db.refresh(user)
-        return user
-
-    user = User(id=user_id, email=normalized_email)
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    return user
+async def sync_user_profile(
+    rest: SupabaseRestClient,
+    user_id: UUID,
+    email: str,
+) -> UserOut:
+    """Upsert and return the public.users profile via Supabase PostgREST."""
+    row = await rest.upsert_user(user_id, email)
+    return UserOut.model_validate(row)
 
 
 async def get_current_user(
     request: Request,
-    db: Session = Depends(get_db),
     verifier: SupabaseAuthVerifier = Depends(get_auth_verifier),
-) -> User:
-    """Authenticate request via Supabase Auth and return the local User row."""
+    rest: SupabaseRestClient = Depends(get_supabase_rest),
+) -> UserOut:
+    """Authenticate request via Supabase Auth and return the synced UserOut."""
     token = extract_access_token(request)
     if not token:
         raise HTTPException(
@@ -60,4 +56,4 @@ async def get_current_user(
         )
 
     supa_user = await verifier.verify(token)
-    return sync_user_profile(db, supa_user.id, supa_user.email)
+    return await sync_user_profile(rest, supa_user.id, supa_user.email)

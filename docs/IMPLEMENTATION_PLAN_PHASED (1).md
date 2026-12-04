@@ -15,7 +15,7 @@ Round 1 Dev Assignment (Techmiss3). Logged-in user submits 10 texts (150–250 w
 | 1 | Foundation: tools, repo, database | 0, 1, 2 | 4 h | ☑ |
 | 2 | Core + Auth API | 3, 4 | 5 h | ☑ |
 | 3 | AI service + Submissions API | 5, 6, 7 | 8 h | ☑ |
-| 4 | Frontend foundation + Auth UI | 8, 9 | 6 h | ☐ |
+| 4 | Frontend foundation + Auth UI | 8, 9 | 6 h | ☑ |
 | 5 | Input, result and history screens | 10, 11 | 7 h | ☐ |
 | 6 | Polish: states, a11y, responsive, dark | 12 | 3 h | ☐ |
 | 7 | Ship: deploy, docs, interview prep | 13, 14, 15, 16 | 8 h | ☐ |
@@ -38,7 +38,7 @@ Total ≈ 40 h. Plan 3 days: Phases 1–3 = backend, 4–6 = frontend, 7 = ship.
 | Frontend | Next.js (App Router) + TypeScript + Tailwind + shadcn/ui | Fast build, polished UI, easy Vercel deploy |
 | Backend | FastAPI | Auto Swagger at `/docs`, Pydantic validation |
 | DB | Supabase Postgres (plain Postgres) | Free, relational, FK + constraints |
-| ORM | SQLAlchemy 2 + Alembic | Migrations = schema deliverable |
+| an | SQLAlchemy 2 + Alembic | Migrations = schema deliverable |
 | AI | Gemini Flash (free); Groq fallback | Free key. Model name in env |
 | Auth | Supabase Auth (proxied by FastAPI `/auth/*` into httpOnly cookie) | Managed hashing/auth in Supabase, XSS-safe cookie, Swagger `/docs` intact |
 | Hosting | Vercel (UI) + Render (API) | Free |
@@ -340,38 +340,28 @@ Implement (Swagger metadata and example payloads written with each endpoint):
 **Goal:** a written design system, a running Next.js app talking to the backend through the proxy, and a working login loop.
 
 ### 4a. Design system + scaffold
-- [ ] Read `DESIGN.md` at repo root (already created via `frontend-design-deslop`; do not overwrite or re-originate):
-  - Style: Minimalist Ink, 1px hairline borders, shadows only on floating layers
-  - Palette: ink-on-paper neutrals + sharp teal accent (OKLCH), light + dark
-  - Fonts: `Newsreader` (display/analysis), `Plus Jakarta Sans` (UI/body), `JetBrains Mono` (`tabular-nums` counters)
-  - Spacing: 4px grid; radius: `6px` (`0.375rem`) controls/cards, `999px` pill chips
-  - Naming: short, human-readable kebab-case `id` / `htmlFor` / `aria-describedby` / `data-testid` (e.g., `text-box-1`, `word-count-1`, `analyze-submit-btn`) and named components instead of huge inline class strings
-- [ ] `npx create-next-app@latest frontend` (TS, Tailwind, App Router)
-- [ ] Organize routes with Next.js route groups (`(auth)/login`, `(auth)/signup` without navbar; `(app)/new`, `(app)/result/[id]`, `(app)/history` with navbar) + `loading.tsx` and `error.tsx` boundaries (`ui-ux-pro-max` Next.js stack rule)
-- [ ] `npx shadcn@latest init` + add: `button input textarea card badge skeleton sonner dialog dropdown-menu sheet progress form`
-- [ ] Set CSS variables (tokens) for light/dark in `globals.css`; load fonts with `next/font`
-- [ ] `next.config.ts` rewrite:
-  ```ts
-  async rewrites() {
-    return [{ source: "/api/:path*", destination: `${process.env.BACKEND_URL}/:path*` }];
-  }
-  ```
-- [ ] `lib/api.ts`: fetch wrapper (`credentials: "include"`, JSON, normalizes errors to `{status, message}`)
-- [ ] `lib/words.ts`: `countWords`, constants `MIN=150`, `MAX=250`
-- [ ] `frontend/.env.local`: `BACKEND_URL=http://localhost:8000`; local dev uses `COOKIE_SECURE=false`
+- [x] Read `DESIGN.md` at repo root / `docs/DESIGN.md` (Minimalist Ink, OKLCH tokens, `Newsreader` + `Plus Jakarta Sans` + `JetBrains Mono`, `6px` radius, `999px` pills, human-readable kebab-case IDs)
+- [x] `npx create-next-app@latest frontend` (TS, Tailwind, App Router)
+- [x] Organize routes with Next.js route groups (`(auth)/login`, `(auth)/signup` without navbar; `(app)/new`, `(app)/result/[id]`, `(app)/history` with navbar) + `loading.tsx` and `error.tsx` boundaries (`ui-ux-pro-max` Next.js stack rule)
+- [x] `npx shadcn@latest init` + add: `button input textarea card badge skeleton sonner dialog dropdown-menu sheet progress label` + `zod react-hook-form @hookform/resolvers lucide-react`
+- [x] Set CSS variables (tokens) for light/dark in `globals.css`; load fonts with `next/font`
+- [x] `next.config.ts` rewrite (`/api/:path*` → `BACKEND_URL`)
+- [x] `lib/api.ts`: fetch wrapper (`credentials: "include"`, JSON, normalizes errors to `{status, message}`)
+- [x] `lib/words.ts`: `countWords`, constants `MIN=150`, `MAX=250`
+- [x] `frontend/.env.local`: `BACKEND_URL=http://localhost:8000`
 
 **Checkpoint:** `fetch("/api/health")` from the browser returns `{"status":"ok"}` through the proxy.
 **Commit:** `feat(ui): scaffold next app, design tokens and api proxy`
 
 ### 4b. Auth UI
-- [ ] `middleware.ts`: no `access_token` cookie on `/new`, `/result/*`, `/history*` → redirect `/login`. On `/login` or `/signup`, verify `/api/auth/me` (or check non-expired token) before redirecting to `/new` so an expired cookie never causes a redirect loop
-- [ ] `/` redirects to `/new` or `/login`
-- [ ] Auth layout: single centered card (max-w ~400)
-- [ ] `/login` and `/signup`: email, password with show/hide toggle, full-width primary button, loading state, inline server error, link to the other page
-- [ ] Validation with `react-hook-form` + `zodResolver` + shadcn `<Form>` / `<FormMessage>` (email format, password ≥ 8)
-- [ ] Navbar: name, links (New, History), user menu (email, Logout); collapses to a sheet on mobile
-- [ ] Logout calls `/api/auth/logout` then redirects
-- [ ] Silent warm-up: fire `/api/health` on `/login` and `/new` mount (Render cold start)
+- [x] `middleware.ts`: no `access_token` cookie on `/new`, `/result/*`, `/history*` → redirect `/login`. On `/login` or `/signup`, verify `/api/auth/me` before redirecting to `/new` so an expired cookie never causes a redirect loop
+- [x] `/` redirects to `/new` or `/login`
+- [x] Auth layout: single centered card (max-w ~400)
+- [x] `/login` and `/signup`: email, password with show/hide toggle, full-width primary button, loading state, inline server error, link to the other page
+- [x] Validation with `react-hook-form` + `zodResolver` (email format, password ≥ 8)
+- [x] Navbar: name, links (New, History), user menu (email, Logout), theme toggle; collapses to a sheet on mobile
+- [x] Logout calls `/api/auth/logout` then redirects
+- [x] Silent warm-up: fire `/api/health` on `/login` and `/new` mount (Render cold start)
 
 **Checkpoint:** signup → lands on `/new` → refresh keeps session → logout → `/new` redirects to `/login`.
 **Commit:** `feat(auth-ui): login signup logout and route protection`

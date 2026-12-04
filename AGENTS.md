@@ -14,10 +14,10 @@ Logged-in user submits exactly 10 texts (150–250 words each). Backend sends th
 ## 2. Stack (fixed)
 
 - Frontend: Next.js (App Router), TypeScript, Tailwind, shadcn/ui
-- Backend: FastAPI, SQLAlchemy 2, Alembic, Pydantic, slowapi
-- DB: Supabase Postgres
+- Backend: FastAPI, httpx (Supabase PostgREST + RPC), Pydantic, slowapi
+- DB: Supabase Postgres (via PostgREST HTTPS + SQL migrations)
 - AI: Gemini Flash (model name from `GEMINI_MODEL` env)
-- Auth: Supabase Auth (proxied via FastAPI `/auth/*` into httpOnly cookie; verified via `SUPABASE_JWT_SECRET`)
+- Auth: Supabase Auth (proxied via FastAPI `/auth/*` into httpOnly cookie)
 - Deploy: Vercel (UI), Render (API)
 
 ## 3. Hard rules
