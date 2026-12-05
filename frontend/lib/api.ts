@@ -11,6 +11,7 @@ export class ApiError extends Error {
 export interface UserProfile {
   id: string;
   email: string;
+  username?: string | null;
   created_at: string;
 }
 
@@ -124,6 +125,12 @@ export const authApi = {
   },
   me() {
     return apiFetch<UserProfile>("/auth/me");
+  },
+  updateUsername(username: string) {
+    return apiFetch<UserProfile>("/auth/me", {
+      method: "PATCH",
+      body: JSON.stringify({ username }),
+    });
   },
   health() {
     return apiFetch<{ status: string }>("/health");

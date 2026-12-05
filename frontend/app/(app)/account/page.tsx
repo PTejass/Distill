@@ -3,13 +3,28 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, Moon, Plus, Sun, Trash2 } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Loader2, LogOut, Moon, Plus, Sun, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ApiError, authApi, submissionsApi, UserProfile } from "@/lib/api";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+
+const usernameSchema = z.object({
+  username: z
+    .string()
+    .trim()
+    .min(2, "Username must be at least 2 characters.")
+    .max(40, "Username must be 40 characters or fewer."),
+});
+
+type UsernameFormValues = z.infer<typeof usernameSchema>;
 
 export default function AccountPage() {
   const router = useRouter();
@@ -17,7 +32,18 @@ export default function AccountPage() {
   const [totalAnalyses, setTotalAnalyses] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isDark, setIsDark] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors, isSubmitting },
+  } = useForm<UsernameFormValues>({
+    resolver: zodResolver(usernameSchema),
+    defaultValues: { username: "" },
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -32,6 +58,7 @@ export default function AccountPage() {
         if (cancelled) return;
         setUser(profile);
         setTotalAnalyses(list.total);
+        reset({ username: profile.username ?? "" });
         setError(null);
       })
       .catch((err) => {
@@ -49,7 +76,7 @@ export default function AccountPage() {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, reset]);
 
   function handleRetry() {
     setLoading(true);
@@ -58,6 +85,7 @@ export default function AccountPage() {
       .then(([profile, list]) => {
         setUser(profile);
         setTotalAnalyses(list.total);
+        reset({ username: profile.username ?? "" });
       })
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) {
@@ -67,6 +95,19 @@ export default function AccountPage() {
         setError(err instanceof ApiError ? err.message : "Could not load account details.");
       })
       .finally(() => setLoading(false));
+  }
+
+  async function onSaveUsername(values: UsernameFormValues) {
+    setSaveError(null);
+    try {
+      const updated = await authApi.updateUsername(values.username);
+      setUser(updated);
+      reset({ username: updated.username ?? "" });
+      window.dispatchEvent(new CustomEvent("user-updated", { detail: updated }));
+      toast.success("Username updated");
+    } catch (err) {
+      setSaveError(err instanceof ApiError ? err.message : "Could not update username.");
+    }
   }
 
   function handleThemeSet(mode: "light" | "dark") {
@@ -98,7 +139,7 @@ export default function AccountPage() {
     return (
       <div className="mx-auto max-w-2xl space-y-6">
         <Skeleton className="h-8 w-40" />
-        <Skeleton className="h-44 w-full" />
+        <Skeleton className="h-56 w-full" />
         <Skeleton className="h-36 w-full" />
       </div>
     );
@@ -142,41 +183,81 @@ export default function AccountPage() {
       <Card id="account-profile-card" className="border border-border bg-card shadow-none">
         <CardHeader className="border-b border-border pb-4">
           <CardTitle className="font-display text-xl">Profile</CardTitle>
-          <CardDescription>Your authenticated Text Analyzer account.</CardDescription>
+          <CardDescription>Set a display username and view your account details.</CardDescription>
         </CardHeader>
-        <CardContent className="divide-y divide-border pt-2">
-          <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-            <span className="text-sm text-muted-foreground">Email</span>
-            <span id="account-email" className="text-sm font-medium text-foreground">
-              {user.email}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-            <span className="text-sm text-muted-foreground">Member since</span>
-            <span
-              id="account-created-at"
-              className="font-mono text-xs tabular-nums text-foreground"
-            >
-              {memberSince}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-            <span className="text-sm text-muted-foreground">Saved analyses</span>
-            <span
-              id="account-total-analyses"
-              className="font-mono text-xs tabular-nums text-foreground"
-            >
-              {totalAnalyses ?? 0}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-            <span className="text-sm text-muted-foreground">User ID</span>
-            <span
-              id="account-user-id"
-              className="font-mono text-xs text-muted-foreground"
-            >
-              {user.id}
-            </span>
+        <CardContent className="space-y-4 pt-4">
+          <form onSubmit={handleSubmit(onSaveUsername)} noValidate className="space-y-2">
+            <Label htmlFor="username-input">Username</Label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                id="username-input"
+                type="text"
+                placeholder="Choose a username"
+                aria-invalid={Boolean(errors.username)}
+                aria-describedby={errors.username ? "username-error" : undefined}
+                className="flex-1"
+                {...register("username")}
+              />
+              <Button
+                id="username-save-btn"
+                type="submit"
+                disabled={isSubmitting}
+                aria-busy={isSubmitting}
+                className="min-h-11 sm:min-h-9"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" strokeWidth={1.5} />
+                    Saving…
+                  </>
+                ) : (
+                  "Save username"
+                )}
+              </Button>
+            </div>
+            {errors.username && (
+              <p id="username-error" className="text-sm text-destructive">
+                {errors.username.message}
+              </p>
+            )}
+            {saveError && (
+              <p id="username-save-error" role="alert" className="text-sm text-destructive">
+                {saveError}
+              </p>
+            )}
+          </form>
+
+          <div className="divide-y divide-border border-t border-border pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <span className="text-sm text-muted-foreground">Email</span>
+              <span id="account-email" className="text-sm font-medium text-foreground">
+                {user.email}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <span className="text-sm text-muted-foreground">Member since</span>
+              <span
+                id="account-created-at"
+                className="font-mono text-xs tabular-nums text-foreground"
+              >
+                {memberSince}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <span className="text-sm text-muted-foreground">Saved analyses</span>
+              <span
+                id="account-total-analyses"
+                className="font-mono text-xs tabular-nums text-foreground"
+              >
+                {totalAnalyses ?? 0}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <span className="text-sm text-muted-foreground">User ID</span>
+              <span id="account-user-id" className="font-mono text-xs text-muted-foreground">
+                {user.id}
+              </span>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -218,7 +299,7 @@ export default function AccountPage() {
             </div>
           </div>
 
-          <div className="border-t border-border pt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <div>
               <p className="text-sm font-medium text-foreground">Local drafts</p>
               <p className="text-xs text-muted-foreground">
@@ -238,7 +319,7 @@ export default function AccountPage() {
             </Button>
           </div>
 
-          <div className="border-t border-border pt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <div>
               <p className="text-sm font-medium text-foreground">Session</p>
               <p className="text-xs text-muted-foreground">

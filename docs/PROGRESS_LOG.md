@@ -68,6 +68,7 @@
 - **Remaining manual steps (7a/7b):** Run `002_rpc_create_submission.sql` in Supabase SQL Editor, add `SUPABASE_SERVICE_ROLE_KEY` to Render, push to GitHub, deploy `frontend` to Vercel (`BACKEND_URL=https://distill-h37u.onrender.com`), update Render `FRONTEND_ORIGIN` with the Vercel URL, and test the live E2E flow.
 
 ### Account Page Addition (2026-12-05)
-- Added `frontend/app/(app)/account/page.tsx` (`/account`) showing user email, member-since date, saved analyses count, user ID, light/dark appearance toggle, local draft clearing, and sign out.
-- Protected `/account/:path*` in `frontend/middleware.ts` and added `Account` links to `frontend/components/navbar.tsx` (desktop nav, user dropdown, and mobile sheet).
+- Added SQL migration `backend/migrations/003_add_username.sql` and `PATCH /auth/me` (`UserUpdateIn`, `SupabaseRestClient.update_username`, `test_update_username_flow` — `pytest`: **26 passed**).
+- Routed `/account` exclusively through the `Navbar` user dropdown (`Account` + `Sign out`) and mobile sheet, displaying `username || email` on the user button.
+- Added username editing form (`id="username-input"`, `id="username-save-btn"`) on `frontend/app/(app)/account/page.tsx` with live navbar sync.
 - Verified `npm run lint` (**0 errors**) and `npm run build` (**passed**).

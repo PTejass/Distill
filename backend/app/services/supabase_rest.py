@@ -96,6 +96,22 @@ class SupabaseRestClient:
             return rows
         raise DatabaseUnavailableError("Unexpected response when syncing user")
 
+    async def update_username(self, user_id: UUID, username: str) -> dict[str, Any]:
+        """Update username on public.users and return the updated row."""
+        response = await self._request(
+            "PATCH",
+            "users",
+            params={"id": f"eq.{user_id}"},
+            json_body={"username": username.strip()},
+            prefer="return=representation",
+        )
+        rows = response.json()
+        if isinstance(rows, list) and rows:
+            return rows[0]
+        if isinstance(rows, dict):
+            return rows
+        raise DatabaseUnavailableError("Unexpected response when updating username")
+
     async def find_cached_analysis(self, content_hash: str) -> dict[str, Any] | None:
         """Return latest {analysis_text, model_used} matching content_hash, if any."""
         response = await self._request(

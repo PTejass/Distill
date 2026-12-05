@@ -44,6 +44,15 @@ export function Navbar() {
       .catch(() => {
         router.replace("/login");
       });
+
+    function handleUserUpdated(event: Event) {
+      const custom = event as CustomEvent<UserProfile>;
+      if (custom.detail) {
+        setUser(custom.detail);
+      }
+    }
+    window.addEventListener("user-updated", handleUserUpdated);
+    return () => window.removeEventListener("user-updated", handleUserUpdated);
   }, [router]);
 
   function toggleTheme() {
@@ -69,7 +78,6 @@ export function Navbar() {
   const navLinks = [
     { id: "nav-new-link", href: "/new", label: "New" },
     { id: "nav-history-link", href: "/history", label: "History" },
-    { id: "nav-account-link", href: "/account", label: "Account" },
   ];
 
   return (
@@ -127,7 +135,7 @@ export function Navbar() {
             >
               <User className="h-4 w-4" strokeWidth={1.5} />
               <span className="max-w-[180px] truncate text-sm">
-                {user?.email ?? "Account"}
+                {user?.username || user?.email || "Account"}
               </span>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -145,7 +153,7 @@ export function Navbar() {
               </DropdownMenuItem>
               <DropdownMenuItem id="logout-btn" onClick={handleLogout} className="cursor-pointer">
                 <LogOut className="mr-2 h-4 w-4" strokeWidth={1.5} />
-                Logout
+                Sign out
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -192,8 +200,17 @@ export function Navbar() {
                 ))}
                 <div className="my-2 border-t border-border" />
                 <p className="truncate px-3 text-xs text-muted-foreground">
-                  {user?.email ?? "Signed in"}
+                  {user?.username ? `${user.username} (${user.email})` : (user?.email ?? "Signed in")}
                 </p>
+                <Link
+                  id="mobile-account-link"
+                  href="/account"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-foreground hover:bg-secondary"
+                >
+                  <User className="mr-2 h-4 w-4" strokeWidth={1.5} />
+                  Account
+                </Link>
                 <Button
                   id="mobile-logout-btn"
                   variant="outline"
@@ -201,10 +218,10 @@ export function Navbar() {
                     setMobileOpen(false);
                     handleLogout();
                   }}
-                  className="mt-2 min-h-11 w-full justify-start"
+                  className="mt-1 min-h-11 w-full justify-start"
                 >
                   <LogOut className="mr-2 h-4 w-4" strokeWidth={1.5} />
-                  Logout
+                  Sign out
                 </Button>
               </div>
             </SheetContent>

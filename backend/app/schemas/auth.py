@@ -18,7 +18,14 @@ class UserOut(BaseModel):
 
     id: UUID
     email: EmailStr
+    username: str | None = None
     created_at: datetime
+
+
+class UserUpdateIn(BaseModel):
+    """Payload to update the authenticated user's username."""
+
+    username: str = Field(..., min_length=2, max_length=40, examples=["alex_dev"])
 
 
 class AuthResponse(BaseModel):

@@ -91,6 +91,15 @@ def _make_mock_transport() -> httpx.MockTransport:
             public_users[uid] = row
             return httpx.Response(201, json=[row])
 
+        if request.method == "PATCH" and path == "/rest/v1/users":
+            body = json.loads(request.content.decode("utf-8"))
+            uid = request.url.params.get("id", "").removeprefix("eq.")
+            row = public_users.get(uid)
+            if not row:
+                return httpx.Response(200, json=[])
+            row["username"] = body["username"]
+            return httpx.Response(200, json=[row])
+
         return httpx.Response(404, json={"msg": "Not found"})
 
     return httpx.MockTransport(handler)
@@ -152,3 +161,15 @@ def test_me_and_logout_flow(client: TestClient) -> None:
     logout_res = client.post("/auth/logout")
     assert logout_res.status_code == 204
     assert client.get("/auth/me").status_code == 401
+
+
+def test_update_username_flow(client: TestClient) -> None:
+    assert client.patch("/auth/me", json={"username": "alex"}).status_code == 401
+
+    client.post("/auth/signup", json={"email": "name@example.com", "password": "Password123"})
+    assert client.patch("/auth/me", json={"username": "a"}).status_code == 422
+
+    res = client.patch("/auth/me", json={"username": "  alex_dev  "})
+    assert res.status_code == 200
+    assert res.json()["username"] == "alex_dev"
+    assert client.get("/auth/me").json()["username"] == "alex_dev"

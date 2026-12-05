@@ -11,7 +11,7 @@ from app.core.deps import (
     get_supabase_rest,
     sync_user_profile,
 )
-from app.schemas.auth import AuthCredentialsIn, AuthResponse, ErrorOut, UserOut
+from app.schemas.auth import AuthCredentialsIn, AuthResponse, ErrorOut, UserOut, UserUpdateIn
 from app.services.supabase_auth import SupabaseAuthVerifier
 from app.services.supabase_rest import SupabaseRestClient
 
@@ -156,3 +156,29 @@ async def logout(
 async def me(current_user: UserOut = Depends(get_current_user)) -> UserOut:
     """Return the currently authenticated user's profile."""
     return current_user
+
+
+@router.patch(
+    "/me",
+    summary="Update current user's username",
+    response_model=UserOut,
+    status_code=status.HTTP_200_OK,
+    responses={
+        401: {"model": ErrorOut, "description": "Authentication required"},
+        422: {"description": "Validation error"},
+    },
+)
+async def update_me(
+    body: UserUpdateIn,
+    current_user: UserOut = Depends(get_current_user),
+    rest: SupabaseRestClient = Depends(get_supabase_rest),
+) -> UserOut:
+    """Set or update the authenticated user's display username."""
+    cleaned = body.username.strip()
+    if len(cleaned) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Username must be at least 2 characters",
+        )
+    updated = await rest.update_username(current_user.id, cleaned)
+    return UserOut.model_validate(updated)
