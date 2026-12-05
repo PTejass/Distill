@@ -79,3 +79,9 @@
 - Added SQL migration `backend/migrations/004_add_analysis_title.sql` (`analyses.title` + updated `create_submission_with_analysis` RPC) and updated `ai_service.py` `SYSTEM_PROMPT` to generate a concise `TITLE:` alongside the `<=100`-word analysis.
 - Added `DELETE /submissions/{id}` (`204`, `404` for non-owned) and `POST /submissions/{id}/rerun` (`201`, bypasses cache) in `backend/app/routers/submissions.py` (`pytest -q`: **30 passed**).
 - Added **Edit** (`/new?from={id}`), **Re-run**, **Delete** (with confirmation dialog), and analysis titles to `/history` and `/result/[id]`.
+
+### Rebrand to Distill & Pentagonal Genre Radar (2026-12-05)
+- Rebranded frontend, FastAPI (`Distill API`), tests, and `README.md` to **Distill**.
+- Added SQL migration `backend/migrations/005_add_analysis_genre.sql` (`analyses.genre` + updated `create_submission_with_analysis` RPC) and updated `ai_service.py` `SYSTEM_PROMPT` to classify each run (`general`, `contradictory`, `philosophical`, `fictional`, `biographical`).
+- Added `GET /submissions/stats` (`GenreStatsOut`) and `test_genre_stats_endpoint` (`pytest -q`: **31 passed**).
+- Built `frontend/components/genre-radar-chart.tsx` (Stand-stats circular pentagonal radar with `E`–`A` tiers) and wired it into `/account` and `/history` (`npx tsc --noEmit`, `npm run lint`, and `npm run build` all passed).

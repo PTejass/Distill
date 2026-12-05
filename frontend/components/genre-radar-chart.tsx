@@ -12,7 +12,7 @@ const TIER_LETTERS = ["—", "E", "D", "C", "B", "A"] as const;
 
 function countToTier(count: number): number {
   if (count <= 0) return 0;
-  return Math.min(5, count);
+  return Math.min(5, Math.ceil(count / 3));
 }
 
 function polarToCartesian(cx: number, cy: number, radius: number, angleDeg: number) {
@@ -65,8 +65,8 @@ export function GenreRadarChart({ counts, total }: GenreRadarChartProps) {
         <div>
           <h2 className="font-display text-lg font-medium text-foreground">Genre radar</h2>
           <p className="text-xs text-muted-foreground">
-            Updates automatically by genre across your {total}{" "}
-            {total === 1 ? "analysis" : "analyses"} (E = 1 run → A = 5+ runs).
+            Updates automatically across your {total} {total === 1 ? "analysis" : "analyses"} (E:
+            1–3, D: 4–6, C: 7–9, B: 10–12, A: 13+ runs).
           </p>
         </div>
       </div>
