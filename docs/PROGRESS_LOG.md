@@ -54,3 +54,12 @@
   - Implemented `frontend/app/(app)/result/[id]/page.tsx` (`Newsreader` analysis spotlight, word/model/date badges, Copy button, collapsible 10 texts, 404/error states) and `frontend/app/(app)/history/page.tsx` (paginated list, skeletons, empty state, error retry).
   - Verified `npm run build` in `frontend/` passes cleanly.
 - **Next (Phase 6 & 7):** Accessibility/responsive/slop-audit polish, then Vercel + Render deployment & README.
+
+### Phase 6 — Polish: States, A11y, Responsive, Dark Mode & Slop-Audit (Done)
+- Updated `backend/app/services/ai_service.py` with the high-precision single-paragraph synthesizer `SYSTEM_PROMPT` and verified `pytest -v` (**25 passed**) plus 3 live 10-paragraph Gemini evaluations (86, 80, and 68 words).
+- Fixed all 3 React 19 `react-hooks/set-state-in-effect` ESLint errors in `navbar.tsx`, `history/page.tsx`, and `result/[id]/page.tsx` (`npm run lint` passes with **0 errors**).
+- Added `inert={isSubmitting}` focus trapping on `/new` form during analysis overlay and `aria-label="Texts ready progress"` on `<Progress>`.
+- Completed `DESIGN.md` slop-audit & verified `npm run build` in `frontend/` passes cleanly.
+
+### Next (Phase 7)
+- Deploy Render (with `002_rpc_create_submission.sql` + `SUPABASE_SERVICE_ROLE_KEY`) and Vercel (`BACKEND_URL`), run live E2E + Lighthouse check, export `docs/schema.png`, and finalize `README.md`.

@@ -23,13 +23,12 @@ export default function ResultDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [showTexts, setShowTexts] = useState(false);
 
-  const loadSubmission = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    setNotFound(false);
+  const fetchSubmission = useCallback(async () => {
     try {
       const res = await submissionsApi.get(submissionId);
       setData(res);
+      setError(null);
+      setNotFound(false);
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 401) {
@@ -49,9 +48,46 @@ export default function ResultDetailPage() {
     }
   }, [submissionId, router]);
 
+  const loadSubmission = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setNotFound(false);
+    void fetchSubmission();
+  }, [fetchSubmission]);
+
   useEffect(() => {
-    loadSubmission();
-  }, [loadSubmission]);
+    let cancelled = false;
+    submissionsApi
+      .get(submissionId)
+      .then((res) => {
+        if (cancelled) return;
+        setData(res);
+        setError(null);
+        setNotFound(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError) {
+          if (err.status === 401) {
+            router.replace("/login");
+            return;
+          }
+          if (err.status === 404) {
+            setNotFound(true);
+            return;
+          }
+          setError(err.message);
+        } else {
+          setError("Could not load analysis. Try again.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [submissionId, router]);
 
   async function handleCopy() {
     if (!data) return;

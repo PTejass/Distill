@@ -1,3 +1,4 @@
+import re
 from types import SimpleNamespace
 
 import httpx
@@ -6,6 +7,7 @@ from google.genai import errors as genai_errors
 
 from app.core.config import Settings
 from app.services.ai_service import (
+    SYSTEM_PROMPT,
     AITimeoutError,
     AIUnavailableError,
     GeminiAnalysisService,
@@ -14,14 +16,36 @@ from app.services.word_utils import count_words
 
 SAMPLE_TEXTS = ["word " * 160 for _ in range(10)]
 
+EXAMPLE_SYNTHESIS = (
+    "Across the passages, rapid AI adoption is boosting operational speed while straining "
+    "legacy review workflows. The overall tone is pragmatic yet cautious, balancing enthusiasm "
+    "for efficiency gains against mounting compliance concerns. A central contradiction emerges "
+    "between leadership's push for immediate deployment and engineering warnings that validation "
+    "pipelines remain unready, leaving budget allocation unaddressed. Teams should pause broad "
+    "rollout and pilot automated quality checks on one low-risk workflow over the next thirty "
+    "days before scaling."
+)
+
+
+def assert_valid_synthesis_format(text: str) -> None:
+    """Verify <=100 words, single paragraph, zero bullets/headers/markdown, no filler."""
+    words = count_words(text)
+    assert 1 <= words <= 100
+    assert "\n" not in text
+    assert "**" not in text
+    assert not re.search(r"(^|\s)(#{1,6}|[-*•])\s", text)
+    assert not re.search(r"\b(paragraph\s+\d+|the provided text|in summary)\b", text, re.I)
+
 
 class _FakeModels:
     def __init__(self, outcomes: list[object]) -> None:
         self._outcomes = list(outcomes)
         self.calls = 0
+        self.last_config: object | None = None
 
     def generate_content(self, **kwargs: object) -> object:
         self.calls += 1
+        self.last_config = kwargs.get("config")
         outcome = self._outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
@@ -44,23 +68,28 @@ def _make_settings(**overrides: object) -> Settings:
 
 
 @pytest.mark.anyio
-async def test_ai_normal_response() -> None:
-    client = _FakeClient(["Main themes cover resilience and focus. Tone is calm."])
+async def test_ai_normal_response_and_system_prompt() -> None:
+    client = _FakeClient([EXAMPLE_SYNTHESIS])
     service = GeminiAnalysisService(_make_settings(), client=client, retry_delay=0.0)
 
     text, model = await service.analyze(SAMPLE_TEXTS)
     assert model == "gemini-3.5-flash-lite"
-    assert count_words(text) <= 100
-    assert "resilience" in text
+    assert_valid_synthesis_format(text)
+    assert getattr(client.models.last_config, "system_instruction", None) == SYSTEM_PROMPT
+    assert "Core synthesis" in SYSTEM_PROMPT
+    assert "Sentiment & tone" in SYSTEM_PROMPT
+    assert "Contradictions or gaps" in SYSTEM_PROMPT
+    assert "Actionable takeaway" in SYSTEM_PROMPT
 
 
 @pytest.mark.anyio
-async def test_ai_truncates_over_100_words() -> None:
-    long_output = " ".join(f"insight{i}" for i in range(140))
-    client = _FakeClient([long_output])
+async def test_ai_normalizes_multiline_and_truncates_over_100_words() -> None:
+    multiline_long = "Line one.\n\n" + " ".join(f"insight{i}" for i in range(138))
+    client = _FakeClient([multiline_long])
     service = GeminiAnalysisService(_make_settings(), client=client, retry_delay=0.0)
 
     text, _ = await service.analyze(SAMPLE_TEXTS)
+    assert_valid_synthesis_format(text)
     assert count_words(text) == 100
 
 

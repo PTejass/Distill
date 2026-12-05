@@ -17,7 +17,7 @@ Round 1 Dev Assignment (Techmiss3). Logged-in user submits 10 texts (150–250 w
 | 3 | AI service + Submissions API | 5, 6, 7 | 8 h | ☑ |
 | 4 | Frontend foundation + Auth UI | 8, 9 | 6 h | ☑ |
 | 5 | Input, result and history screens | 10, 11 | 7 h | ☑ |
-| 6 | Polish: states, a11y, responsive, dark | 12 | 3 h | ☐ |
+| 6 | Polish: states, a11y, responsive, dark | 12 | 3 h | ☑ |
 | 7 | Ship: deploy, docs, interview prep | 13, 14, 15, 16 | 8 h | ☐ |
 
 Total ≈ 40 h. Plan 3 days: Phases 1–3 = backend, 4–6 = frontend, 7 = ship.
@@ -417,17 +417,17 @@ Implement (Swagger metadata and example payloads written with each endpoint):
 
 **Goal:** hit the UI/UX 15 points.
 
-- [ ] Every async surface has loading, error, empty (checklist: login, signup, `/new`, result, history)
-- [ ] Toasts consistent: same verb through the flow (Analyze → "Analysis ready")
-- [ ] Keyboard path: Tab through 10 boxes → Analyze → result; visible focus ring everywhere
-- [ ] Labels on all inputs; errors linked with `aria-describedby`
-- [ ] Contrast ≥ 4.5:1 (check both themes); touch targets ≥ 44px
-- [ ] `prefers-reduced-motion` respected; motion only for overlays, toasts, expands
-- [ ] Test at 375 / 768 / 1280px: no horizontal scroll; sticky bar doesn't cover the active field with the mobile keyboard
-- [ ] Theme toggle (light/dark/system)
-- [ ] Copy pass: sentence case, active voice, errors say what happened + fix
-- [ ] Lighthouse accessibility ≥ 90
-- [ ] Remove the "AI look": run `DESIGN.md` / `frontend-design-deslop` slop-audit (`slop-checklist.md`) — no identical-shadow card walls, no all-caps eyebrows, no gradient decoration; verify human-readable IDs (`text-box-1`..`10`, `word-count-1`..`10`, `analyze-submit-btn`)
+- [x] Every async surface has loading, error, empty (checklist: login, signup, `/new`, result, history)
+- [x] Toasts consistent: same verb through the flow (Analyze → "Analysis ready")
+- [x] Keyboard path: Tab through 10 boxes → Analyze → result; visible focus ring everywhere (`inert` focus-trap on `/new` overlay)
+- [x] Labels on all inputs; errors linked with `aria-describedby`; `aria-label` on progress bar
+- [x] Contrast ≥ 4.5:1 (check both themes); touch targets ≥ 44px
+- [x] `prefers-reduced-motion` respected; motion only for overlays, toasts, expands
+- [x] Test at 375 / 768 / 1280px: no horizontal scroll; sticky bar doesn't cover the active field (`scroll-mt-28`)
+- [x] Theme toggle (light/dark/system)
+- [x] Copy pass: sentence case, active voice, errors say what happened + fix
+- [ ] Lighthouse accessibility ≥ 90 *(run manually in Chrome DevTools on live URL)*
+- [x] Remove the "AI look": run `DESIGN.md` / `frontend-design-deslop` slop-audit (`slop-checklist.md`) — no identical-shadow card walls, no all-caps eyebrows, no gradient decoration; verify human-readable IDs (`text-box-1`..`10`, `word-count-1`..`10`, `analyze-submit-btn`)
 
 **Done when:** a friend can complete the whole flow on a phone without help.
 

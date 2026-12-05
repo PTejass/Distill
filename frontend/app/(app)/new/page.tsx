@@ -174,7 +174,7 @@ export default function NewAnalysisPage() {
 
   return (
     <section id="new-analysis-workspace" className="space-y-6">
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} inert={isSubmitting} className="space-y-6">
         <div
           id="new-sticky-bar"
           className="sticky top-0 z-20 -mx-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-xs sm:-mx-6 sm:px-6"
@@ -194,6 +194,7 @@ export default function NewAnalysisPage() {
               </div>
               <Progress
                 id="ready-progress-bar"
+                aria-label="Texts ready progress"
                 value={(readyCount / REQUIRED_TEXT_COUNT) * 100}
                 className="h-1.5 w-full sm:w-64"
               />

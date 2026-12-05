@@ -223,3 +223,4 @@
 - 2026-12-04: Initial `DESIGN.md` created using `frontend-design-deslop` (Minimalist Ink direction).
 - 2026-12-04: Added human-readable naming, ID, and classname conventions.
 - 2026-12-04: Added `frontend-design-deslop` + `ui-ux-pro-max` coordination rules (route groups, `loading.tsx`/`error.tsx`, `react-hook-form` + `zodResolver`, `<Skeleton>`).
+- 2026-12-05: Phase 6 slop-audit & ESLint/a11y gate passed (`0` lint errors, `inert` overlay focus trap, `aria-label` on progress bar, `shadow-none` hairline cards verified).

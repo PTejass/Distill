@@ -26,15 +26,14 @@ export default function HistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadHistory = useCallback(
+  const fetchHistory = useCallback(
     async (nextOffset: number) => {
-      setLoading(true);
-      setError(null);
       try {
         const res = await submissionsApi.list(PAGE_SIZE, nextOffset);
         setItems(res.items);
         setTotal(res.total);
         setOffset(res.offset);
+        setError(null);
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
           router.replace("/login");
@@ -48,9 +47,41 @@ export default function HistoryPage() {
     [router]
   );
 
+  const loadHistory = useCallback(
+    (nextOffset: number) => {
+      setLoading(true);
+      setError(null);
+      void fetchHistory(nextOffset);
+    },
+    [fetchHistory]
+  );
+
   useEffect(() => {
-    loadHistory(0);
-  }, [loadHistory]);
+    let cancelled = false;
+    submissionsApi
+      .list(PAGE_SIZE, 0)
+      .then((res) => {
+        if (cancelled) return;
+        setItems(res.items);
+        setTotal(res.total);
+        setOffset(res.offset);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        setError(err instanceof ApiError ? err.message : "Could not load history.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   return (
     <section id="history-page" className="mx-auto max-w-3xl space-y-6">

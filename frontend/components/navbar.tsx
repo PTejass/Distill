@@ -28,13 +28,15 @@ export function Navbar() {
   useEffect(() => {
     const root = document.documentElement;
     const saved = localStorage.getItem("theme");
-    if (saved === "dark" || (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+    const shouldBeDark =
+      saved === "dark" ||
+      (!saved && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    if (shouldBeDark) {
       root.classList.add("dark");
-      setIsDark(true);
     } else if (saved === "light") {
       root.classList.add("light");
-      setIsDark(false);
     }
+    queueMicrotask(() => setIsDark(shouldBeDark));
 
     authApi
       .me()
