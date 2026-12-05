@@ -6,11 +6,12 @@ from app.core.config import get_settings
 from app.core.deps import get_current_user, get_supabase_rest
 from app.core.rate_limit import limiter
 from app.schemas.auth import ErrorOut, UserOut
-from app.schemas.submission import SubmissionIn, SubmissionListOut, SubmissionOut
+from app.schemas.submission import GenreStatsOut, SubmissionIn, SubmissionListOut, SubmissionOut
 from app.services.ai_service import GeminiAnalysisService
 from app.services.submission_service import (
     create_submission_with_analysis,
     delete_user_submission,
+    get_user_genre_stats,
     get_user_submission,
     list_user_submissions,
     rerun_user_submission,
@@ -73,6 +74,23 @@ async def list_submissions(
 ) -> SubmissionListOut:
     """Return paginated submission history for the logged-in user, newest first."""
     return await list_user_submissions(rest, current_user.id, limit=limit, offset=offset)
+
+
+@router.get(
+    "/stats",
+    summary="Get per-genre submission counts for current user",
+    response_model=GenreStatsOut,
+    status_code=status.HTTP_200_OK,
+    responses={
+        401: {"model": ErrorOut, "description": "Authentication required"},
+    },
+)
+async def get_submission_stats(
+    current_user: UserOut = Depends(get_current_user),
+    rest: SupabaseRestClient = Depends(get_supabase_rest),
+) -> GenreStatsOut:
+    """Return submission counts across all 5 genres for the pentagonal stats chart."""
+    return await get_user_genre_stats(rest, current_user.id)
 
 
 @router.get(

@@ -15,10 +15,13 @@ from app.services.word_utils import truncate_to_words
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """You are a high-precision text synthesizer. You will receive roughly 10 paragraphs (1,500–2,500 words total). Your job is to analyze the entire text holistically and output a concise title on the first line, followed by a single, dense paragraph strictly capped at 100 words (aim for 75–90 words to guarantee compliance).
+VALID_GENRES = ("general", "contradictory", "philosophical", "fictional", "biographical")
+
+SYSTEM_PROMPT = """You are a high-precision text synthesizer. You will receive roughly 10 paragraphs (1,500–2,500 words total). Your job is to analyze the entire text holistically and output a concise title, a single genre tag, and one dense paragraph strictly capped at 100 words (aim for 75–90 words to guarantee compliance).
 
 OUTPUT FORMAT (exact):
 TITLE: <3 to 7 word plain-text title capturing the core subject>
+GENRE: <exactly one of: general, contradictory, philosophical, fictional, biographical>
 <One single paragraph of 75–90 words, never exceeding 100 words>
 
 REQUIRED CONTENT IN THE PARAGRAPH (cover all four in order):
@@ -28,7 +31,7 @@ REQUIRED CONTENT IN THE PARAGRAPH (cover all four in order):
 4. Actionable takeaway: One concrete next step or practical conclusion supported by the text.
 
 STRICT RULES:
-- Output ONLY the `TITLE: ...` line and ONE single paragraph. No bullet points, headers, extra line breaks, or markdown bolding.
+- Output ONLY `TITLE: ...`, `GENRE: ...`, and ONE single paragraph. No bullet points, headers, extra line breaks, or markdown bolding.
 - Never summarize paragraphs individually or refer to "Paragraph 1," "the provided text," or "in summary."
 - Start the paragraph directly with the core synthesis—zero introductory or concluding filler.
 - Never exceed 100 words in the paragraph under any circumstances.
@@ -37,6 +40,7 @@ STRICT RULES:
 
 EXAMPLE OUTPUT:
 TITLE: Enterprise AI Rollout Versus Validation Readiness
+GENRE: contradictory
 Across the passages, rapid AI adoption is boosting operational speed while straining legacy review workflows. The overall tone is pragmatic yet cautious, balancing enthusiasm for efficiency gains against mounting compliance concerns. A central contradiction emerges between leadership's push for immediate deployment and engineering warnings that validation pipelines remain unready, leaving budget allocation unaddressed. Teams should pause broad rollout and pilot automated quality checks on one low-risk workflow over the next thirty days before scaling."""
 
 
@@ -53,24 +57,33 @@ def _dedupe_csv(primary: str, extra_csv: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(item.strip() for item in items if item.strip()))
 
 
-def _parse_title_and_body(raw_text: str) -> tuple[str, str]:
-    """Extract a clean <=120-char title and <=100-word single-paragraph body."""
+def _parse_ai_output(raw_text: str) -> tuple[str, str, str]:
+    """Extract (title, genre, <=100-word body) from model output."""
     lines = [line.strip() for line in raw_text.splitlines() if line.strip()]
     title = ""
-    body_lines = lines
+    genre = "general"
+    body_lines: list[str] = []
 
-    if lines and re.match(r"^title\s*:", lines[0], flags=re.IGNORECASE):
-        raw_title = re.sub(r"^title\s*:\s*", "", lines[0], flags=re.IGNORECASE)
-        raw_title = re.sub(r"[*_`#\"']+", "", raw_title).strip()
-        title = " ".join(raw_title.split()[:10])[:120]
-        body_lines = lines[1:]
+    for line in lines:
+        if not title and re.match(r"^title\s*:", line, flags=re.IGNORECASE):
+            raw_title = re.sub(r"^title\s*:\s*", "", line, flags=re.IGNORECASE)
+            raw_title = re.sub(r"[*_`#\"']+", "", raw_title).strip()
+            title = " ".join(raw_title.split()[:10])[:120]
+            continue
+        if re.match(r"^genre\s*:", line, flags=re.IGNORECASE):
+            raw_genre = re.sub(r"^genre\s*:\s*", "", line, flags=re.IGNORECASE).strip().lower()
+            raw_genre = re.sub(r"[^a-z]", "", raw_genre)
+            if raw_genre in VALID_GENRES:
+                genre = raw_genre
+            continue
+        body_lines.append(line)
 
     body = truncate_to_words(" ".join(body_lines), limit=100)
     if not body:
         body = truncate_to_words(raw_text, limit=100)
     if not title:
         title = " ".join(body.split()[:6]).rstrip(".,;:!?")[:120] or "Text Analysis"
-    return title, body
+    return title, genre, body
 
 
 class GeminiAnalysisService:
@@ -139,8 +152,8 @@ class GeminiAnalysisService:
         raw = getattr(response, "text", None) or ""
         return raw.strip()
 
-    async def analyze(self, texts: list[str]) -> tuple[str, str, str]:
-        """Return (title, analysis_text <= 100 words, model_used)."""
+    async def analyze(self, texts: list[str]) -> tuple[str, str, str, str]:
+        """Return (title, genre, analysis_text <= 100 words, model_used)."""
         if self._injected_client is None and not self.api_keys:
             raise AIUnavailableError("AI service is not configured")
         if not self.models:
@@ -170,8 +183,8 @@ class GeminiAnalysisService:
                         )
                         if not raw_text:
                             raise AIUnavailableError("AI returned an empty analysis")
-                        title, body = _parse_title_and_body(raw_text)
-                        return title, body, model
+                        title, genre, body = _parse_ai_output(raw_text)
+                        return title, genre, body, model
                     except (TimeoutError, asyncio.TimeoutError) as exc:
                         last_error = exc
                         saw_timeout = True

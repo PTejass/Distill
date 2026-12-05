@@ -41,12 +41,13 @@ class SubmissionIn(BaseModel):
 
 
 class AnalysisOut(BaseModel):
-    """AI-generated analysis capped at 100 words with a concise title."""
+    """AI-generated analysis capped at 100 words with title and genre."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     title: str | None = None
+    genre: str | None = None
     analysis_text: str
     word_count: int
     model_used: str
@@ -91,3 +92,10 @@ class SubmissionListOut(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class GenreStatsOut(BaseModel):
+    """Per-genre submission counts for the pentagonal stats chart."""
+
+    counts: dict[str, int]
+    total: int

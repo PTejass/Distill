@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { ApiError, SubmissionSummaryOut, submissionsApi } from "@/lib/api";
+import { ApiError, GenreStatsOut, SubmissionSummaryOut, submissionsApi } from "@/lib/api";
+import { GenreRadarChart } from "@/components/genre-radar-chart";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -40,6 +41,7 @@ export default function HistoryPage() {
   const [items, setItems] = useState<SubmissionSummaryOut[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
+  const [genreStats, setGenreStats] = useState<GenreStatsOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [rerunningId, setRerunningId] = useState<string | null>(null);
@@ -78,13 +80,13 @@ export default function HistoryPage() {
 
   useEffect(() => {
     let cancelled = false;
-    submissionsApi
-      .list(PAGE_SIZE, 0)
-      .then((res) => {
+    Promise.all([submissionsApi.list(PAGE_SIZE, 0), submissionsApi.stats()])
+      .then(([res, stats]) => {
         if (cancelled) return;
         setItems(res.items);
         setTotal(res.total);
         setOffset(res.offset);
+        setGenreStats(stats);
         setError(null);
       })
       .catch((err) => {
@@ -129,6 +131,7 @@ export default function HistoryPage() {
       const nextTotal = Math.max(0, total - 1);
       setDeleteTarget(null);
       toast.success("Analysis deleted");
+      submissionsApi.stats().then(setGenreStats).catch(() => undefined);
       if (nextItems.length === 0 && offset > 0) {
         loadHistory(Math.max(0, offset - PAGE_SIZE));
       } else {
@@ -203,6 +206,10 @@ export default function HistoryPage() {
 
       {!loading && !error && items.length > 0 && (
         <>
+          {genreStats && (
+            <GenreRadarChart counts={genreStats.counts} total={genreStats.total} />
+          )}
+
           <div id="history-list" className="space-y-3">
             {items.map((item) => {
               const dateLabel = new Date(item.created_at).toLocaleString(undefined, {

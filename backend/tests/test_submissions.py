@@ -24,17 +24,19 @@ class _MockAIService:
     def __init__(
         self,
         title: str = "Systems Clarity Synthesis",
+        genre: str = "general",
         outcome: str | Exception = "Themes: clarity. Tone: calm. Takeaway: focus.",
     ) -> None:
         self.title = title
+        self.genre = genre
         self.outcome = outcome
         self.calls = 0
 
-    async def analyze(self, texts: list[str]) -> tuple[str, str, str]:
+    async def analyze(self, texts: list[str]) -> tuple[str, str, str, str]:
         self.calls += 1
         if isinstance(self.outcome, Exception):
             raise self.outcome
-        return self.title, self.outcome, "gemini-3.5-flash-lite"
+        return self.title, self.genre, self.outcome, "gemini-3.5-flash-lite"
 
 
 class _InMemorySupabaseStore:
@@ -98,6 +100,7 @@ def _make_mock_transport(store: _InMemorySupabaseStore) -> httpx.MockTransport:
                 "analysis": {
                     "id": ana_id,
                     "title": body.get("p_title"),
+                    "genre": body.get("p_genre", "general"),
                     "analysis_text": body["p_analysis_text"],
                     "word_count": body["p_word_count"],
                     "model_used": body["p_model_used"],
@@ -147,6 +150,16 @@ def _make_mock_transport(store: _InMemorySupabaseStore) -> httpx.MockTransport:
                         }
                     ],
                 )
+
+            # Stats query
+            if params.get("select") == "analysis:analyses(genre)":
+                target_uid = params["user_id"].removeprefix("eq.")
+                user_rows = [
+                    {"analysis": {"genre": s["analysis"].get("genre", "general")}}
+                    for s in store.submissions
+                    if s["user_id"] == target_uid
+                ]
+                return httpx.Response(200, json=user_rows)
 
             # Paginated list by user_id
             target_uid = params["user_id"].removeprefix("eq.")
@@ -364,3 +377,25 @@ def test_rerun_submission_bypasses_cache(
     assert second["id"] != first["id"]
     assert second["analysis"]["title"] == "Refreshed Synthesis Title"
     assert mock_ai.calls == 2
+
+
+def test_genre_stats_endpoint(
+    env_client: tuple[TestClient, _InMemorySupabaseStore, _MockAIService],
+) -> None:
+    client, _, mock_ai = env_client
+    assert client.get("/submissions/stats").status_code == 401
+
+    _signup_user(client, "stats@example.com")
+    mock_ai.genre = "fictional"
+    client.post("/submissions", json={"texts": _make_valid_texts("f1")})
+    mock_ai.genre = "philosophical"
+    client.post("/submissions", json={"texts": _make_valid_texts("p1")})
+    client.post("/submissions", json={"texts": _make_valid_texts("p2")})
+
+    stats_res = client.get("/submissions/stats")
+    assert stats_res.status_code == 200
+    body = stats_res.json()
+    assert body["total"] == 3
+    assert body["counts"]["fictional"] == 1
+    assert body["counts"]["philosophical"] == 2
+    assert body["counts"]["general"] == 0

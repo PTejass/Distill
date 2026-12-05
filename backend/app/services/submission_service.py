@@ -3,7 +3,12 @@ import json
 from uuid import UUID
 
 from app.schemas.auth import UserOut
-from app.schemas.submission import SubmissionListOut, SubmissionOut, SubmissionSummaryOut
+from app.schemas.submission import (
+    GenreStatsOut,
+    SubmissionListOut,
+    SubmissionOut,
+    SubmissionSummaryOut,
+)
 from app.services.ai_service import GeminiAnalysisService
 from app.services.supabase_rest import SupabaseRestClient
 from app.services.word_utils import count_words
@@ -35,10 +40,11 @@ async def create_submission_with_analysis(
     cached = await rest.find_cached_analysis(content_hash) if use_cache else None
     if cached is not None:
         title = cached.get("title")
+        genre = str(cached.get("genre") or "general")
         analysis_text = str(cached["analysis_text"])
         model_used = str(cached["model_used"])
     else:
-        title, analysis_text, model_used = await ai_service.analyze(normalized)
+        title, genre, analysis_text, model_used = await ai_service.analyze(normalized)
 
     analysis_word_count = count_words(analysis_text)
     items_payload = [
@@ -55,6 +61,7 @@ async def create_submission_with_analysis(
         content_hash=content_hash,
         items=items_payload,
         title=title,
+        genre=genre,
         analysis_text=analysis_text,
         word_count=analysis_word_count,
         model_used=model_used,
@@ -118,3 +125,9 @@ async def rerun_user_submission(
         ai_service=ai_service,
         use_cache=False,
     )
+
+
+async def get_user_genre_stats(rest: SupabaseRestClient, user_id: UUID) -> GenreStatsOut:
+    """Return per-genre submission counts and total for user_id."""
+    counts = await rest.get_genre_stats(user_id)
+    return GenreStatsOut(counts=counts, total=sum(counts.values()))

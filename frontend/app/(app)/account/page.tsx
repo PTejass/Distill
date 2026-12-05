@@ -9,7 +9,8 @@ import { z } from "zod";
 import { Loader2, LogOut, Moon, Plus, Sun, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { ApiError, authApi, submissionsApi, UserProfile } from "@/lib/api";
+import { ApiError, authApi, GenreStatsOut, submissionsApi, UserProfile } from "@/lib/api";
+import { GenreRadarChart } from "@/components/genre-radar-chart";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -29,7 +30,7 @@ type UsernameFormValues = z.infer<typeof usernameSchema>;
 export default function AccountPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [totalAnalyses, setTotalAnalyses] = useState<number | null>(null);
+  const [genreStats, setGenreStats] = useState<GenreStatsOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -53,11 +54,11 @@ export default function AccountPage() {
       }
     });
 
-    Promise.all([authApi.me(), submissionsApi.list(1, 0)])
-      .then(([profile, list]) => {
+    Promise.all([authApi.me(), submissionsApi.stats()])
+      .then(([profile, stats]) => {
         if (cancelled) return;
         setUser(profile);
-        setTotalAnalyses(list.total);
+        setGenreStats(stats);
         reset({ username: profile.username ?? "" });
         setError(null);
       })
@@ -81,10 +82,10 @@ export default function AccountPage() {
   function handleRetry() {
     setLoading(true);
     setError(null);
-    Promise.all([authApi.me(), submissionsApi.list(1, 0)])
-      .then(([profile, list]) => {
+    Promise.all([authApi.me(), submissionsApi.stats()])
+      .then(([profile, stats]) => {
         setUser(profile);
-        setTotalAnalyses(list.total);
+        setGenreStats(stats);
         reset({ username: profile.username ?? "" });
       })
       .catch((err) => {
@@ -249,7 +250,7 @@ export default function AccountPage() {
                 id="account-total-analyses"
                 className="font-mono text-xs tabular-nums text-foreground"
               >
-                {totalAnalyses ?? 0}
+                {genreStats?.total ?? 0}
               </span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 py-3">
@@ -261,6 +262,8 @@ export default function AccountPage() {
           </div>
         </CardContent>
       </Card>
+
+      {genreStats && <GenreRadarChart counts={genreStats.counts} total={genreStats.total} />}
 
       <Card id="account-session-card" className="border border-border bg-card shadow-none">
         <CardHeader className="border-b border-border pb-4">

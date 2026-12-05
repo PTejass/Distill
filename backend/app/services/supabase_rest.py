@@ -118,7 +118,7 @@ class SupabaseRestClient:
             "GET",
             "submissions",
             params={
-                "select": "analyses(title,analysis_text,model_used,created_at)",
+                "select": "analyses(title,genre,analysis_text,model_used,created_at)",
                 "content_hash": f"eq.{content_hash}",
                 "order": "created_at.desc",
                 "limit": "1",
@@ -141,6 +141,7 @@ class SupabaseRestClient:
         content_hash: str,
         items: list[dict[str, Any]],
         title: str | None,
+        genre: str,
         analysis_text: str,
         word_count: int,
         model_used: str,
@@ -154,6 +155,7 @@ class SupabaseRestClient:
                 "p_content_hash": content_hash,
                 "p_items": items,
                 "p_title": title,
+                "p_genre": genre,
                 "p_analysis_text": analysis_text,
                 "p_word_count": word_count,
                 "p_model_used": model_used,
@@ -177,7 +179,7 @@ class SupabaseRestClient:
             "GET",
             "submissions",
             params={
-                "select": "id,created_at,analysis:analyses(id,title,analysis_text,word_count,model_used,created_at)",
+                "select": "id,created_at,analysis:analyses(id,title,genre,analysis_text,word_count,model_used,created_at)",
                 "user_id": f"eq.{user_id}",
                 "order": "created_at.desc",
                 "limit": str(limit),
@@ -219,7 +221,7 @@ class SupabaseRestClient:
             "GET",
             "submissions",
             params={
-                "select": "id,created_at,analysis:analyses(id,title,analysis_text,word_count,model_used,created_at),items:submission_items(position,content,word_count)",
+                "select": "id,created_at,analysis:analyses(id,title,genre,analysis_text,word_count,model_used,created_at),items:submission_items(position,content,word_count)",
                 "id": f"eq.{submission_id}",
                 "user_id": f"eq.{user_id}",
                 "limit": "1",
@@ -253,3 +255,37 @@ class SupabaseRestClient:
         )
         rows = response.json()
         return isinstance(rows, list) and len(rows) > 0
+
+    async def get_genre_stats(self, user_id: UUID) -> dict[str, int]:
+        """Return per-genre run counts for user_id across the 5 genres."""
+        counts = {
+            "general": 0,
+            "contradictory": 0,
+            "philosophical": 0,
+            "fictional": 0,
+            "biographical": 0,
+        }
+        response = await self._request(
+            "GET",
+            "submissions",
+            params={
+                "select": "analysis:analyses(genre)",
+                "user_id": f"eq.{user_id}",
+                "limit": "1000",
+            },
+        )
+        rows = response.json()
+        if not isinstance(rows, list):
+            return counts
+        for row in rows:
+            analysis = row.get("analysis")
+            if isinstance(analysis, list):
+                analysis = analysis[0] if analysis else None
+            if not isinstance(analysis, dict):
+                continue
+            genre = str(analysis.get("genre") or "general").strip().lower()
+            if genre in counts:
+                counts[genre] += 1
+            else:
+                counts["general"] += 1
+        return counts

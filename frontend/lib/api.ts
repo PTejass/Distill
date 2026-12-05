@@ -23,10 +23,16 @@ export interface AuthResponse {
 export interface AnalysisOut {
   id: string;
   title?: string | null;
+  genre?: string | null;
   analysis_text: string;
   word_count: number;
   model_used: string;
   created_at: string;
+}
+
+export interface GenreStatsOut {
+  counts: Record<string, number>;
+  total: number;
 }
 
 export interface SubmissionItemOut {
@@ -147,6 +153,9 @@ export const submissionsApi = {
   },
   list(limit = 10, offset = 0) {
     return apiFetch<SubmissionListOut>(`/submissions?limit=${limit}&offset=${offset}`);
+  },
+  stats() {
+    return apiFetch<GenreStatsOut>("/submissions/stats");
   },
   get(id: string) {
     return apiFetch<SubmissionOut>(`/submissions/${id}`);
