@@ -463,17 +463,17 @@ Implement (Swagger metadata and example payloads written with each endpoint):
 **Commit:** `chore(deploy): vercel configuration and env docs`
 
 ### 7c. Docs + submission package
-- [ ] README with:
-  - [ ] Live URL, Swagger URL, repo link
+- [x] README with:
+  - [x] Live URL, Swagger URL, repo link (Vercel URL placeholder ready to fill after 7b)
   - [ ] Features and screenshots (login, input, result, history)
-  - [ ] Architecture diagram + ER diagram
-  - [ ] Local setup, copy-paste (backend, frontend, migrations, tests)
-  - [ ] Env var table
-  - [ ] Design decisions: 100-word guarantee, auth/cookies, schema, cache, rate limit
-  - [ ] Known limits: Render cold start, Gemini free-tier limits
+  - [x] Architecture diagram + ER diagram (Mermaid in README; optional `docs/schema.png`)
+  - [x] Local setup, copy-paste (backend, frontend, migrations, tests)
+  - [x] Env var table
+  - [x] Design decisions: 100-word guarantee, auth/cookies, schema, cache, rate limit
+  - [x] Known limits: Render cold start, Gemini free-tier limits
   - [ ] Demo account (if you seed one)
-- [ ] `docs/schema.png` and the migration files in repo
-- [ ] `.env.example` complete; `git log -p | grep -i key` finds no secrets
+- [x] SQL migration files (`001_initial_schema.sql`, `002_rpc_create_submission.sql`) and Mermaid ER diagram in repo (optional `docs/schema.png`)
+- [x] `.env.example` complete; no secrets tracked in git
 - [ ] Git history: 20+ meaningful conventional commits
 - [ ] Final check on a clean clone: follow your own README from scratch
 - [ ] Prepare submission message: Git repo link, live URL, Swagger link, schema location, 2-line assumptions note

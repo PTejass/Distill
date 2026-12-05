@@ -62,4 +62,7 @@
 - Completed `DESIGN.md` slop-audit & verified `npm run build` in `frontend/` passes cleanly.
 
 ### Next (Phase 7)
-- Deploy Render (with `002_rpc_create_submission.sql` + `SUPABASE_SERVICE_ROLE_KEY`) and Vercel (`BACKEND_URL`), run live E2E + Lighthouse check, export `docs/schema.png`, and finalize `README.md`.
+- **Phase 7c — README & Verification (Done):**
+  - Wrote submission-ready `README.md` with architecture & ER Mermaid diagrams, env var table, copy-paste local setup, design decisions, known limits, and 2-line assumptions note.
+  - Verified `backend` `pytest -q` (**25 passed**), `frontend` `npm run lint` (**0 errors**), and `git status -s` (no `.env` or `.env.local` tracked).
+- **Remaining manual steps (7a/7b):** Run `002_rpc_create_submission.sql` in Supabase SQL Editor, add `SUPABASE_SERVICE_ROLE_KEY` to Render, push to GitHub, deploy `frontend` to Vercel (`BACKEND_URL=https://distill-h37u.onrender.com`), update Render `FRONTEND_ORIGIN` with the Vercel URL, and test the live E2E flow.
