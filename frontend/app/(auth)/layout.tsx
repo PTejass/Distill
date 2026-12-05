@@ -8,7 +8,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           href="/"
           className="font-display text-2xl font-semibold tracking-tight text-foreground"
         >
-          Text Analyzer
+          Distill
         </Link>
       </div>
       <div className="w-full max-w-[400px]">{children}</div>

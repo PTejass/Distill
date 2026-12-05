@@ -183,7 +183,7 @@ export default function AccountPage() {
       <Card id="account-profile-card" className="border border-border bg-card shadow-none">
         <CardHeader className="border-b border-border pb-4">
           <CardTitle className="font-display text-xl">Profile</CardTitle>
-          <CardDescription>Set a display username and view your account details.</CardDescription>
+          <CardDescription>Set a display username and view your Distill account.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 pt-4">
           <form onSubmit={handleSubmit(onSaveUsername)} noValidate className="space-y-2">

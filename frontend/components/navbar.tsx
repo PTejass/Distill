@@ -89,7 +89,7 @@ export function Navbar() {
             href="/new"
             className="font-display text-lg font-semibold tracking-tight text-foreground"
           >
-            Text Analyzer
+            Distill
           </Link>
 
           <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
@@ -188,7 +188,7 @@ export function Navbar() {
             </SheetTrigger>
             <SheetContent id="mobile-nav-sheet" side="right" className="w-72">
               <SheetHeader>
-                <SheetTitle className="font-display text-left">Text Analyzer</SheetTitle>
+                <SheetTitle className="font-display text-left">Distill</SheetTitle>
               </SheetHeader>
               <div className="mt-6 flex flex-col gap-2">
                 {navLinks.map((item) => (

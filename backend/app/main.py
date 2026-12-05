@@ -22,7 +22,7 @@ def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     settings = get_settings()
     application = FastAPI(
-        title="Text Analyzer API",
+        title="Distill API",
         description="Submit 10 texts (150–250 words each) for a concise <=100-word AI analysis.",
         version="0.1.0",
     )

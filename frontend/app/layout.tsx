@@ -22,7 +22,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Text Analyzer",
+  title: "Distill",
   description: "Distill 10 short texts into one concise 100-word analysis.",
 };
 

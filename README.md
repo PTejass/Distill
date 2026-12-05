@@ -1,4 +1,4 @@
-# Text Analyzer App
+# Distill
 
 Full-stack web application where an authenticated user submits **10 texts (150–250 words each)** and receives one holistic AI-generated analysis strictly capped at **≤100 words** (covering core synthesis, sentiment/tone, contradictions/gaps, and an actionable takeaway), with full submission history.
 

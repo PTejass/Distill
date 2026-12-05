@@ -15,7 +15,7 @@ def test_health_and_swagger() -> None:
 
     docs_res = client.get("/docs")
     assert docs_res.status_code == 200
-    assert "Text Analyzer API" in docs_res.text
+    assert "Distill API" in docs_res.text
 
     openapi_res = client.get("/openapi.json")
     assert openapi_res.status_code == 200
