@@ -22,6 +22,7 @@ export interface AuthResponse {
 
 export interface AnalysisOut {
   id: string;
+  title?: string | null;
   analysis_text: string;
   word_count: number;
   model_used: string;
@@ -149,5 +150,15 @@ export const submissionsApi = {
   },
   get(id: string) {
     return apiFetch<SubmissionOut>(`/submissions/${id}`);
+  },
+  rerun(id: string) {
+    return apiFetch<SubmissionOut>(`/submissions/${id}/rerun`, {
+      method: "POST",
+    });
+  },
+  delete(id: string) {
+    return apiFetch<void>(`/submissions/${id}`, {
+      method: "DELETE",
+    });
   },
 };

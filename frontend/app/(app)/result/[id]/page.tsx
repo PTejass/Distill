@@ -3,7 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, ChevronDown, ChevronUp, Copy, Plus } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Loader2,
+  Pencil,
+  Plus,
+  RotateCw,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { ApiError, SubmissionOut, submissionsApi } from "@/lib/api";
@@ -22,6 +31,7 @@ export default function ResultDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showTexts, setShowTexts] = useState(false);
+  const [rerunning, setRerunning] = useState(false);
 
   const fetchSubmission = useCallback(async () => {
     try {
@@ -99,6 +109,23 @@ export default function ResultDetailPage() {
     }
   }
 
+  async function handleRerun() {
+    if (!data || rerunning) return;
+    setRerunning(true);
+    try {
+      const created = await submissionsApi.rerun(data.id);
+      toast.success("Analysis ready");
+      router.push(`/result/${created.id}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      toast.error(err instanceof ApiError ? err.message : "Re-run failed. Try again.");
+      setRerunning(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="mx-auto max-w-3xl space-y-6">
@@ -159,7 +186,7 @@ export default function ResultDetailPage() {
     <section id="result-page" className="mx-auto max-w-3xl space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
-          Analysis
+          {data.analysis.title?.trim() || "Analysis"}
         </h1>
         <div className="flex flex-wrap items-center gap-2">
           <Link
@@ -217,7 +244,7 @@ export default function ResultDetailPage() {
           </p>
         </CardContent>
 
-        <CardFooter className="border-t border-border pt-4">
+        <CardFooter className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
           <Button
             id="copy-analysis-btn"
             variant="outline"
@@ -227,6 +254,29 @@ export default function ResultDetailPage() {
           >
             <Copy className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
             Copy analysis
+          </Button>
+          <Link
+            id="result-edit-btn"
+            href={`/new?from=${data.id}`}
+            className={`${buttonVariants({ variant: "outline", size: "sm" })} min-h-11 sm:min-h-9`}
+          >
+            <Pencil className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+            Edit &amp; resubmit
+          </Link>
+          <Button
+            id="result-rerun-btn"
+            variant="outline"
+            size="sm"
+            disabled={rerunning}
+            onClick={handleRerun}
+            className="min-h-11 sm:min-h-9"
+          >
+            {rerunning ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" strokeWidth={1.5} />
+            ) : (
+              <RotateCw className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
+            )}
+            {rerunning ? "Re-running…" : "Re-run"}
           </Button>
         </CardFooter>
       </Card>

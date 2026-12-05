@@ -17,6 +17,7 @@ from app.services.word_utils import count_words
 SAMPLE_TEXTS = ["word " * 160 for _ in range(10)]
 
 EXAMPLE_SYNTHESIS = (
+    "TITLE: Enterprise AI Rollout Versus Validation Readiness\n"
     "Across the passages, rapid AI adoption is boosting operational speed while straining "
     "legacy review workflows. The overall tone is pragmatic yet cautious, balancing enthusiasm "
     "for efficiency gains against mounting compliance concerns. A central contradiction emerges "
@@ -74,8 +75,9 @@ async def test_ai_normal_response_and_system_prompt() -> None:
     client = _FakeClient([EXAMPLE_SYNTHESIS])
     service = GeminiAnalysisService(_make_settings(), client=client, retry_delay=0.0)
 
-    text, model = await service.analyze(SAMPLE_TEXTS)
+    title, text, model = await service.analyze(SAMPLE_TEXTS)
     assert model == "gemini-3.5-flash-lite"
+    assert title == "Enterprise AI Rollout Versus Validation Readiness"
     assert_valid_synthesis_format(text)
     assert getattr(client.models.last_config, "system_instruction", None) == SYSTEM_PROMPT
     assert "Core synthesis" in SYSTEM_PROMPT
@@ -90,7 +92,7 @@ async def test_ai_normalizes_multiline_and_truncates_over_100_words() -> None:
     client = _FakeClient([multiline_long])
     service = GeminiAnalysisService(_make_settings(), client=client, retry_delay=0.0)
 
-    text, _ = await service.analyze(SAMPLE_TEXTS)
+    _, text, _ = await service.analyze(SAMPLE_TEXTS)
     assert_valid_synthesis_format(text)
     assert count_words(text) == 100
 
@@ -165,13 +167,14 @@ async def test_ai_falls_back_to_secondary_model_on_429() -> None:
         retry_delay=0.0,
     )
 
-    text, used_model = await service.analyze(SAMPLE_TEXTS)
+    title, text, used_model = await service.analyze(SAMPLE_TEXTS)
     assert used_model == "gemini-fallback"
+    assert title
     assert_valid_synthesis_format(text)
     assert client.models.called_models == ["gemini-primary", "gemini-fallback"]
 
     # Second call skips cooled-down primary model immediately
-    _, used_model_2 = await service.analyze(SAMPLE_TEXTS)
+    _, _, used_model_2 = await service.analyze(SAMPLE_TEXTS)
     assert used_model_2 == "gemini-fallback"
     assert client.models.called_models == ["gemini-primary", "gemini-fallback", "gemini-fallback"]
 
@@ -197,7 +200,8 @@ async def test_ai_falls_back_to_secondary_api_key_on_401() -> None:
         retry_delay=0.0,
     )
 
-    text, model = await service.analyze(SAMPLE_TEXTS)
+    title, text, model = await service.analyze(SAMPLE_TEXTS)
     assert model == "gemini-3.5-flash-lite"
+    assert title
     assert_valid_synthesis_format(text)
     assert used_keys == ["key-1", "key-2"]

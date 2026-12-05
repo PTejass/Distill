@@ -3,11 +3,28 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Pencil,
+  Plus,
+  RotateCw,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
 
 import { ApiError, SubmissionSummaryOut, submissionsApi } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const PAGE_SIZE = 10;
@@ -25,6 +42,9 @@ export default function HistoryPage() {
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [rerunningId, setRerunningId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SubmissionSummaryOut | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchHistory = useCallback(
     async (nextOffset: number) => {
@@ -83,6 +103,49 @@ export default function HistoryPage() {
     };
   }, [router]);
 
+  async function handleRerun(item: SubmissionSummaryOut) {
+    if (rerunningId) return;
+    setRerunningId(item.id);
+    try {
+      const created = await submissionsApi.rerun(item.id);
+      toast.success("Analysis ready");
+      router.push(`/result/${created.id}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      toast.error(err instanceof ApiError ? err.message : "Re-run failed. Try again.");
+      setRerunningId(null);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true);
+    try {
+      await submissionsApi.delete(deleteTarget.id);
+      const nextItems = items.filter((it) => it.id !== deleteTarget.id);
+      const nextTotal = Math.max(0, total - 1);
+      setDeleteTarget(null);
+      toast.success("Analysis deleted");
+      if (nextItems.length === 0 && offset > 0) {
+        loadHistory(Math.max(0, offset - PAGE_SIZE));
+      } else {
+        setItems(nextItems);
+        setTotal(nextTotal);
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      toast.error(err instanceof ApiError ? err.message : "Could not delete submission.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <section id="history-page" className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -102,7 +165,7 @@ export default function HistoryPage() {
       {loading && (
         <div id="history-skeletons" className="space-y-3">
           {Array.from({ length: 4 }).map((_, idx) => (
-            <Skeleton key={idx} className="h-24 w-full" />
+            <Skeleton key={idx} className="h-28 w-full" />
           ))}
         </div>
       )}
@@ -146,35 +209,88 @@ export default function HistoryPage() {
                 dateStyle: "medium",
                 timeStyle: "short",
               });
+              const title = item.analysis.title?.trim() || "Text Analysis";
+              const isRerunning = rerunningId === item.id;
+
               return (
-                <Link
+                <article
                   key={item.id}
-                  href={`/result/${item.id}`}
-                  className="block rounded-md border border-border bg-card p-4 transition-colors hover:border-primary/60"
+                  data-testid={`history-card-${item.id}`}
+                  className="rounded-md border border-border bg-card p-4 transition-colors hover:border-primary/50"
                 >
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <Link href={`/result/${item.id}`} className="block space-y-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <h2 className="font-display text-lg font-medium leading-snug text-foreground">
+                        {title}
+                      </h2>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant="secondary"
+                          className="rounded-full font-mono text-xs tabular-nums"
+                        >
+                          {item.analysis.word_count} words
+                        </Badge>
+                        <Badge variant="outline" className="rounded-full font-mono text-xs">
+                          {item.analysis.model_used}
+                        </Badge>
+                      </div>
+                    </div>
+
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {truncateWordsPreview(item.analysis.analysis_text, 15)}
+                    </p>
+                  </Link>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                     <time
                       dateTime={item.created_at}
                       className="font-mono text-xs tabular-nums text-muted-foreground"
                     >
                       {dateLabel}
                     </time>
-                    <div className="flex items-center gap-2">
-                      <Badge
-                        variant="secondary"
-                        className="rounded-full font-mono text-xs tabular-nums"
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        id={`history-edit-${item.id}`}
+                        href={`/new?from=${item.id}`}
+                        className={`${buttonVariants({ variant: "ghost", size: "sm" })} min-h-11 sm:min-h-8`}
                       >
-                        {item.analysis.word_count} words
-                      </Badge>
-                      <Badge variant="outline" className="rounded-full font-mono text-xs">
-                        {item.analysis.model_used}
-                      </Badge>
+                        <Pencil className="mr-1.5 h-3.5 w-3.5" strokeWidth={1.5} />
+                        Edit
+                      </Link>
+
+                      <Button
+                        id={`history-rerun-${item.id}`}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={Boolean(rerunningId)}
+                        onClick={() => handleRerun(item)}
+                        className="min-h-11 sm:min-h-8"
+                      >
+                        {isRerunning ? (
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
+                        ) : (
+                          <RotateCw className="mr-1.5 h-3.5 w-3.5" strokeWidth={1.5} />
+                        )}
+                        {isRerunning ? "Re-running…" : "Re-run"}
+                      </Button>
+
+                      <Button
+                        id={`history-delete-${item.id}`}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={Boolean(rerunningId)}
+                        onClick={() => setDeleteTarget(item)}
+                        className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive sm:min-h-8"
+                      >
+                        <Trash2 className="mr-1.5 h-3.5 w-3.5" strokeWidth={1.5} />
+                        Delete
+                      </Button>
                     </div>
                   </div>
-                  <p className="text-sm leading-relaxed text-foreground">
-                    {truncateWordsPreview(item.analysis.analysis_text, 15)}
-                  </p>
-                </Link>
+                </article>
               );
             })}
           </div>
@@ -213,6 +329,50 @@ export default function HistoryPage() {
           </div>
         </>
       )}
+
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <DialogContent id="delete-confirm-dialog">
+          <DialogHeader>
+            <DialogTitle className="font-display">Delete submission?</DialogTitle>
+            <DialogDescription>
+              This permanently removes{" "}
+              <span className="font-medium text-foreground">
+                {deleteTarget?.analysis.title?.trim() || "this analysis"}
+              </span>{" "}
+              and all 10 submitted texts. This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              id="delete-cancel-btn"
+              type="button"
+              variant="outline"
+              disabled={deleting}
+              onClick={() => setDeleteTarget(null)}
+              className="min-h-11 sm:min-h-9"
+            >
+              Cancel
+            </Button>
+            <Button
+              id="delete-confirm-btn"
+              type="button"
+              variant="destructive"
+              disabled={deleting}
+              onClick={handleConfirmDelete}
+              className="min-h-11 sm:min-h-9"
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" strokeWidth={1.5} />
+                  Deleting…
+                </>
+              ) : (
+                "Delete"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

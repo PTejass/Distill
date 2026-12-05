@@ -25,17 +25,20 @@ async def create_submission_with_analysis(
     user: UserOut,
     raw_texts: list[str],
     ai_service: GeminiAnalysisService,
+    *,
+    use_cache: bool = True,
 ) -> SubmissionOut:
     """Analyze 10 texts (or reuse cached analysis) and persist atomically via RPC."""
     normalized = normalize_texts(raw_texts)
     content_hash = compute_content_hash(normalized)
 
-    cached = await rest.find_cached_analysis(content_hash)
+    cached = await rest.find_cached_analysis(content_hash) if use_cache else None
     if cached is not None:
+        title = cached.get("title")
         analysis_text = str(cached["analysis_text"])
         model_used = str(cached["model_used"])
     else:
-        analysis_text, model_used = await ai_service.analyze(normalized)
+        title, analysis_text, model_used = await ai_service.analyze(normalized)
 
     analysis_word_count = count_words(analysis_text)
     items_payload = [
@@ -51,6 +54,7 @@ async def create_submission_with_analysis(
         user_id=user.id,
         content_hash=content_hash,
         items=items_payload,
+        title=title,
         analysis_text=analysis_text,
         word_count=analysis_word_count,
         model_used=model_used,
@@ -85,3 +89,32 @@ async def get_user_submission(
     if row is None:
         return None
     return SubmissionOut.model_validate(row)
+
+
+async def delete_user_submission(
+    rest: SupabaseRestClient,
+    user_id: UUID,
+    submission_id: UUID,
+) -> bool:
+    """Delete a user-owned submission, returning True if deleted."""
+    return await rest.delete_submission(user_id, submission_id)
+
+
+async def rerun_user_submission(
+    rest: SupabaseRestClient,
+    user: UserOut,
+    submission_id: UUID,
+    ai_service: GeminiAnalysisService,
+) -> SubmissionOut | None:
+    """Re-run Gemini analysis on an existing submission's 10 texts (bypassing cache)."""
+    existing = await get_user_submission(rest, user.id, submission_id)
+    if existing is None:
+        return None
+    raw_texts = [item.content for item in existing.items]
+    return await create_submission_with_analysis(
+        rest=rest,
+        user=user,
+        raw_texts=raw_texts,
+        ai_service=ai_service,
+        use_cache=False,
+    )

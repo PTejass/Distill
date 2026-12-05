@@ -21,15 +21,20 @@ def _make_valid_texts(prefix: str = "topic") -> list[str]:
 
 
 class _MockAIService:
-    def __init__(self, outcome: str | Exception = "Themes: clarity. Tone: calm. Takeaway: focus.") -> None:
+    def __init__(
+        self,
+        title: str = "Systems Clarity Synthesis",
+        outcome: str | Exception = "Themes: clarity. Tone: calm. Takeaway: focus.",
+    ) -> None:
+        self.title = title
         self.outcome = outcome
         self.calls = 0
 
-    async def analyze(self, texts: list[str]) -> tuple[str, str]:
+    async def analyze(self, texts: list[str]) -> tuple[str, str, str]:
         self.calls += 1
         if isinstance(self.outcome, Exception):
             raise self.outcome
-        return self.outcome, "gemini-3.5-flash-lite"
+        return self.title, self.outcome, "gemini-3.5-flash-lite"
 
 
 class _InMemorySupabaseStore:
@@ -92,6 +97,7 @@ def _make_mock_transport(store: _InMemorySupabaseStore) -> httpx.MockTransport:
                 "created_at": now,
                 "analysis": {
                     "id": ana_id,
+                    "title": body.get("p_title"),
                     "analysis_text": body["p_analysis_text"],
                     "word_count": body["p_word_count"],
                     "model_used": body["p_model_used"],
@@ -158,6 +164,22 @@ def _make_mock_transport(store: _InMemorySupabaseStore) -> httpx.MockTransport:
                 json=payload,
                 headers={"Content-Range": f"{offset}-{offset + len(sliced)}/{total}"},
             )
+
+        if request.method == "DELETE" and path == "/rest/v1/submissions":
+            target_id = params["id"].removeprefix("eq.")
+            target_uid = params["user_id"].removeprefix("eq.")
+            idx = next(
+                (
+                    i
+                    for i, s in enumerate(store.submissions)
+                    if s["id"] == target_id and s["user_id"] == target_uid
+                ),
+                None,
+            )
+            if idx is None:
+                return httpx.Response(200, json=[])
+            removed = store.submissions.pop(idx)
+            return httpx.Response(200, json=[{"id": removed["id"]}])
 
         return httpx.Response(404)
 
@@ -304,3 +326,41 @@ def test_rate_limit_429(
         assert client.post("/submissions", json={"texts": _make_valid_texts("r3")}).status_code == 429
     finally:
         get_settings.cache_clear()
+
+
+def test_delete_submission_and_ownership_404(
+    env_client: tuple[TestClient, _InMemorySupabaseStore, _MockAIService],
+) -> None:
+    client, _, _ = env_client
+    _signup_user(client, "del1@example.com")
+    sub_id = client.post("/submissions", json={"texts": _make_valid_texts("del")}).json()["id"]
+
+    # Another user gets 404
+    client.cookies.clear()
+    _signup_user(client, "del2@example.com")
+    assert client.delete(f"/submissions/{sub_id}").status_code == 404
+
+    # Owner deletes -> 204, then 404
+    client.cookies.clear()
+    _signup_user(client, "del1b@example.com")
+    own_id = client.post("/submissions", json={"texts": _make_valid_texts("delown")}).json()["id"]
+    assert client.delete(f"/submissions/{own_id}").status_code == 204
+    assert client.get(f"/submissions/{own_id}").status_code == 404
+
+
+def test_rerun_submission_bypasses_cache(
+    env_client: tuple[TestClient, _InMemorySupabaseStore, _MockAIService],
+) -> None:
+    client, _, mock_ai = env_client
+    _signup_user(client, "rerun@example.com")
+    first = client.post("/submissions", json={"texts": _make_valid_texts("rr")}).json()
+    assert first["analysis"]["title"] == "Systems Clarity Synthesis"
+    assert mock_ai.calls == 1
+
+    mock_ai.title = "Refreshed Synthesis Title"
+    rerun_res = client.post(f"/submissions/{first['id']}/rerun")
+    assert rerun_res.status_code == 201
+    second = rerun_res.json()
+    assert second["id"] != first["id"]
+    assert second["analysis"]["title"] == "Refreshed Synthesis Title"
+    assert mock_ai.calls == 2

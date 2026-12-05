@@ -10,8 +10,10 @@ from app.schemas.submission import SubmissionIn, SubmissionListOut, SubmissionOu
 from app.services.ai_service import GeminiAnalysisService
 from app.services.submission_service import (
     create_submission_with_analysis,
+    delete_user_submission,
     get_user_submission,
     list_user_submissions,
+    rerun_user_submission,
 )
 from app.services.supabase_rest import SupabaseRestClient
 
@@ -96,3 +98,64 @@ async def get_submission(
             detail="Submission not found",
         )
     return submission
+
+
+@router.post(
+    "/{submission_id}/rerun",
+    summary="Re-run AI analysis on an existing submission",
+    response_model=SubmissionOut,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        401: {"model": ErrorOut, "description": "Authentication required"},
+        404: {"model": ErrorOut, "description": "Submission not found"},
+        429: {"model": ErrorOut, "description": "Rate limit exceeded"},
+        503: {"model": ErrorOut, "description": "AI or database service unavailable"},
+        504: {"model": ErrorOut, "description": "AI service timed out"},
+    },
+)
+@limiter.limit(lambda: get_settings().RATE_LIMIT_SUBMIT)
+async def rerun_submission(
+    submission_id: UUID,
+    request: Request,
+    response: Response,
+    current_user: UserOut = Depends(get_current_user),
+    rest: SupabaseRestClient = Depends(get_supabase_rest),
+    ai_service: GeminiAnalysisService = Depends(get_ai_service),
+) -> SubmissionOut:
+    """Re-run Gemini on an existing submission's 10 texts (bypassing cache) and save a new entry."""
+    submission = await rerun_user_submission(
+        rest=rest,
+        user=current_user,
+        submission_id=submission_id,
+        ai_service=ai_service,
+    )
+    if submission is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Submission not found",
+        )
+    return submission
+
+
+@router.delete(
+    "/{submission_id}",
+    summary="Delete a submission and its analysis",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        401: {"model": ErrorOut, "description": "Authentication required"},
+        404: {"model": ErrorOut, "description": "Submission not found"},
+    },
+)
+async def delete_submission(
+    submission_id: UUID,
+    current_user: UserOut = Depends(get_current_user),
+    rest: SupabaseRestClient = Depends(get_supabase_rest),
+) -> Response:
+    """Delete a user-owned submission (404 if not found or owned by another user)."""
+    deleted = await delete_user_submission(rest, current_user.id, submission_id)
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Submission not found",
+        )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

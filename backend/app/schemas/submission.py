@@ -41,11 +41,12 @@ class SubmissionIn(BaseModel):
 
 
 class AnalysisOut(BaseModel):
-    """AI-generated analysis capped at 100 words."""
+    """AI-generated analysis capped at 100 words with a concise title."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
+    title: str | None = None
     analysis_text: str
     word_count: int
     model_used: str

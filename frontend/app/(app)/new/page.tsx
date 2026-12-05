@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, Loader2, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -23,8 +23,10 @@ import { Progress } from "@/components/ui/progress";
 
 const EMPTY_TEXTS = (): string[] => Array.from({ length: REQUIRED_TEXT_COUNT }, () => "");
 
-export default function NewAnalysisPage() {
+function NewAnalysisWorkspace() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const fromSubmissionId = searchParams.get("from");
   const [texts, setTexts] = useState<string[]>(EMPTY_TEXTS);
   const [touched, setTouched] = useState<boolean[]>(() =>
     Array.from({ length: REQUIRED_TEXT_COUNT }, () => false)
@@ -38,11 +40,31 @@ export default function NewAnalysisPage() {
 
   useEffect(() => {
     authApi.health().catch(() => undefined);
+
+    if (fromSubmissionId) {
+      submissionsApi
+        .get(fromSubmissionId)
+        .then((sub) => {
+          const loaded = sub.items
+            .slice()
+            .sort((a, b) => a.position - b.position)
+            .map((it) => it.content);
+          if (loaded.length === REQUIRED_TEXT_COUNT) {
+            setTexts(loaded);
+            toast.info("Loaded submission for editing");
+          }
+        })
+        .catch(() => {
+          toast.error("Could not load submission to edit");
+        });
+    }
+
     authApi
       .me()
       .then((user) => {
         const key = `text-analyzer:drafts:${user.id}`;
         setDraftKey(key);
+        if (fromSubmissionId) return;
         try {
           const saved = localStorage.getItem(key);
           if (saved) {
@@ -56,7 +78,7 @@ export default function NewAnalysisPage() {
         }
       })
       .catch(() => undefined);
-  }, []);
+  }, [fromSubmissionId]);
 
   useEffect(() => {
     if (!draftKey) return;
@@ -327,5 +349,13 @@ export default function NewAnalysisPage() {
         </div>
       )}
     </section>
+  );
+}
+
+export default function NewAnalysisPage() {
+  return (
+    <Suspense fallback={<div className="text-sm text-muted-foreground">Loading workspace…</div>}>
+      <NewAnalysisWorkspace />
+    </Suspense>
   );
 }

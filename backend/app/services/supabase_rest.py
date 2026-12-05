@@ -113,12 +113,12 @@ class SupabaseRestClient:
         raise DatabaseUnavailableError("Unexpected response when updating username")
 
     async def find_cached_analysis(self, content_hash: str) -> dict[str, Any] | None:
-        """Return latest {analysis_text, model_used} matching content_hash, if any."""
+        """Return latest {title, analysis_text, model_used} matching content_hash, if any."""
         response = await self._request(
             "GET",
             "submissions",
             params={
-                "select": "analyses(analysis_text,model_used,created_at)",
+                "select": "analyses(title,analysis_text,model_used,created_at)",
                 "content_hash": f"eq.{content_hash}",
                 "order": "created_at.desc",
                 "limit": "1",
@@ -140,6 +140,7 @@ class SupabaseRestClient:
         user_id: UUID,
         content_hash: str,
         items: list[dict[str, Any]],
+        title: str | None,
         analysis_text: str,
         word_count: int,
         model_used: str,
@@ -152,6 +153,7 @@ class SupabaseRestClient:
                 "p_user_id": str(user_id),
                 "p_content_hash": content_hash,
                 "p_items": items,
+                "p_title": title,
                 "p_analysis_text": analysis_text,
                 "p_word_count": word_count,
                 "p_model_used": model_used,
@@ -175,7 +177,7 @@ class SupabaseRestClient:
             "GET",
             "submissions",
             params={
-                "select": "id,created_at,analysis:analyses(id,analysis_text,word_count,model_used,created_at)",
+                "select": "id,created_at,analysis:analyses(id,title,analysis_text,word_count,model_used,created_at)",
                 "user_id": f"eq.{user_id}",
                 "order": "created_at.desc",
                 "limit": str(limit),
@@ -217,7 +219,7 @@ class SupabaseRestClient:
             "GET",
             "submissions",
             params={
-                "select": "id,created_at,analysis:analyses(id,analysis_text,word_count,model_used,created_at),items:submission_items(position,content,word_count)",
+                "select": "id,created_at,analysis:analyses(id,title,analysis_text,word_count,model_used,created_at),items:submission_items(position,content,word_count)",
                 "id": f"eq.{submission_id}",
                 "user_id": f"eq.{user_id}",
                 "limit": "1",
@@ -240,3 +242,14 @@ class SupabaseRestClient:
             "analysis": analysis,
             "items": items_sorted,
         }
+
+    async def delete_submission(self, user_id: UUID, submission_id: UUID) -> bool:
+        """Delete a user-owned submission (cascades items & analysis). Return True if deleted."""
+        response = await self._request(
+            "DELETE",
+            "submissions",
+            params={"id": f"eq.{submission_id}", "user_id": f"eq.{user_id}"},
+            prefer="return=representation",
+        )
+        rows = response.json()
+        return isinstance(rows, list) and len(rows) > 0
