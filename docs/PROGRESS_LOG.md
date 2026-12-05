@@ -97,3 +97,9 @@
 ### History Side Navbar in `/new` (2026-12-05)
 - Added `frontend/components/new-history-sidebar.tsx` (`NewHistorySidebar`) with a collapsible desktop sidebar (`lg+`) and slide-over mobile drawer (`< lg`), displaying recent runs (title, date, genre, word count), direct links to `/result/[id]`, and quick **Edit in workspace** (`/new?from=<id>`) actions.
 - Integrated into `frontend/app/(app)/new/page.tsx` with toggle buttons in `#new-sticky-bar` and verified `npx tsc --noEmit`, `npm run lint`, and `npm run build` (exit code 0).
+
+### Account Width, Navbar Alignment & SSE Streaming (2026-12-05)
+- Widened `frontend/app/(app)/account/page.tsx` to `max-w-3xl` to match `/history` and aligned **New** / **History** links to the right side of `frontend/components/navbar.tsx`.
+- Added `GeminiAnalysisService.stream_analyze` (`backend/app/services/ai_service.py`), `stream_submission_with_analysis` (`backend/app/services/submission_service.py`), and `POST /submissions/stream` (`backend/app/routers/submissions.py`) streaming SSE `chunk`, `done`, and `error` events while preserving atomic single-transaction DB saves and `truncate_to_words(..., 100)`.
+- Added `submissionsApi.createStream` (`frontend/lib/api.ts`) and live streaming preview (`#streaming-preview`) inside `#analyzing-overlay` on `/new`.
+- Verified with `pytest backend/tests -q` (**35 passed**) and `npx tsc --noEmit`, `npm run lint`, `npm run build` (exit code 0).
