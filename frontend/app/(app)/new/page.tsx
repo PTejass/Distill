@@ -2,12 +2,13 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, Loader2, Sparkles, Trash2 } from "lucide-react";
+import { ChevronDown, History, Loader2, PanelLeftOpen, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ApiError, authApi, submissionsApi } from "@/lib/api";
 import { SAMPLE_PRESETS, SamplePreset } from "@/lib/sample-texts";
 import { countWords, getWordStatus, REQUIRED_TEXT_COUNT } from "@/lib/words";
+import { NewHistorySidebar } from "@/components/new-history-sidebar";
 import { TextBoxCard } from "@/components/text-box-card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -36,6 +37,8 @@ function NewAnalysisWorkspace() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [boxErrors, setBoxErrors] = useState<Record<number, string>>({});
   const [draftKey, setDraftKey] = useState<string | null>(null);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const overlayRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -204,25 +207,60 @@ function NewAnalysisWorkspace() {
   }
 
   return (
-    <section id="new-analysis-workspace" className="space-y-6">
-      <form onSubmit={handleSubmit} inert={isSubmitting} className="space-y-6">
-        <div
-          id="new-sticky-bar"
-          className="sticky top-0 z-20 -mx-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-xs sm:-mx-6 sm:px-6"
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1.5">
-              <div className="flex items-baseline gap-3">
-                <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
-                  New analysis
-                </h1>
-                <span
-                  id="ready-counter"
-                  className="font-mono text-xs tabular-nums text-muted-foreground"
-                >
-                  {readyCount}/{REQUIRED_TEXT_COUNT} ready
-                </span>
-              </div>
+    <div id="new-workspace-layout" className="flex items-start gap-6">
+      <NewHistorySidebar
+        activeFromId={fromSubmissionId}
+        desktopOpen={desktopSidebarOpen}
+        mobileOpen={mobileSidebarOpen}
+        onToggleDesktop={() => setDesktopSidebarOpen((prev) => !prev)}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+      />
+
+      <section id="new-analysis-workspace" className="min-w-0 flex-1 space-y-6">
+        <form onSubmit={handleSubmit} inert={isSubmitting} className="space-y-6">
+          <div
+            id="new-sticky-bar"
+            className="sticky top-0 z-20 -mx-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-xs sm:-mx-6 sm:px-6"
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1.5">
+                <div className="flex items-baseline gap-3">
+                  {!desktopSidebarOpen && (
+                    <Button
+                      id="history-sidebar-open-desktop-btn"
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDesktopSidebarOpen(true)}
+                      aria-label="Open history sidebar"
+                      className="hidden h-8 gap-1.5 px-2.5 text-xs lg:inline-flex"
+                    >
+                      <PanelLeftOpen className="h-3.5 w-3.5" strokeWidth={1.5} />
+                      <span>History</span>
+                    </Button>
+                  )}
+                  <Button
+                    id="history-sidebar-open-mobile-btn"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setMobileSidebarOpen(true)}
+                    aria-label="Open recent analyses"
+                    className="inline-flex min-h-11 gap-1.5 px-3 text-xs lg:hidden"
+                  >
+                    <History className="h-4 w-4" strokeWidth={1.5} />
+                    <span>History</span>
+                  </Button>
+                  <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+                    New analysis
+                  </h1>
+                  <span
+                    id="ready-counter"
+                    className="font-mono text-xs tabular-nums text-muted-foreground"
+                  >
+                    {readyCount}/{REQUIRED_TEXT_COUNT} ready
+                  </span>
+                </div>
               <Progress
                 id="ready-progress-bar"
                 aria-label="Texts ready progress"
@@ -348,7 +386,8 @@ function NewAnalysisWorkspace() {
           </div>
         </div>
       )}
-    </section>
+      </section>
+    </div>
   );
 }
 

@@ -93,3 +93,7 @@
 ### Prompt-Injection Grounding (2026-12-05)
 - Grounded `SYSTEM_PROMPT` and `GeminiAnalysisService.build_prompt` in `backend/app/services/ai_service.py` using per-request randomized `passage_data_<nonce>` boundaries (stripping any matching nonce from user input), explicit untrusted-data / anti-injection system instructions, and a post-data grounding reminder.
 - Added prompt-grounding and injection-payload unit tests in `backend/tests/test_ai_service.py` (`pytest backend/tests -q`: **33 passed**).
+
+### History Side Navbar in `/new` (2026-12-05)
+- Added `frontend/components/new-history-sidebar.tsx` (`NewHistorySidebar`) with a collapsible desktop sidebar (`lg+`) and slide-over mobile drawer (`< lg`), displaying recent runs (title, date, genre, word count), direct links to `/result/[id]`, and quick **Edit in workspace** (`/new?from=<id>`) actions.
+- Integrated into `frontend/app/(app)/new/page.tsx` with toggle buttons in `#new-sticky-bar` and verified `npx tsc --noEmit`, `npm run lint`, and `npm run build` (exit code 0).
