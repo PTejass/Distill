@@ -86,7 +86,7 @@ export function Navbar() {
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-6">
           <Link
-            href="/new"
+            href="/"
             className="font-display text-lg font-semibold tracking-tight text-foreground"
           >
             Distill
@@ -100,11 +100,10 @@ export function Navbar() {
                   key={item.href}
                   id={item.id}
                   href={item.href}
-                  className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                    active
-                      ? "bg-secondary text-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
+                  className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${active
+                    ? "bg-secondary text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                    }`}
                 >
                   {item.label}
                 </Link>
