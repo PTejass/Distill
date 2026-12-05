@@ -2,14 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Sparkles, Trash2 } from "lucide-react";
+import { ChevronDown, Loader2, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ApiError, authApi, submissionsApi } from "@/lib/api";
-import { SAMPLE_TEXTS } from "@/lib/sample-texts";
+import { SAMPLE_PRESETS, SamplePreset } from "@/lib/sample-texts";
 import { countWords, getWordStatus, REQUIRED_TEXT_COUNT } from "@/lib/words";
 import { TextBoxCard } from "@/components/text-box-card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
 
 const EMPTY_TEXTS = (): string[] => Array.from({ length: REQUIRED_TEXT_COUNT }, () => "");
@@ -98,13 +107,13 @@ export default function NewAnalysisPage() {
     });
   }
 
-  function handleFillSamples() {
-    setTexts([...SAMPLE_TEXTS]);
+  function handleFillSamples(preset: SamplePreset) {
+    setTexts([...preset.texts]);
     setTouched(Array.from({ length: REQUIRED_TEXT_COUNT }, () => false));
     setSubmitAttempted(false);
     setSubmitError(null);
     setBoxErrors({});
-    toast.info("Loaded 10 sample texts");
+    toast.info(`Loaded "${preset.label}" (10 texts)`);
   }
 
   function handleClear() {
@@ -201,18 +210,36 @@ export default function NewAnalysisPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                id="fill-sample-btn"
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleFillSamples}
-                disabled={isSubmitting}
-                className="min-h-11 sm:min-h-9"
-              >
-                <Sparkles className="mr-1.5 h-4 w-4" strokeWidth={1.5} />
-                Fill sample text
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  id="fill-sample-btn"
+                  disabled={isSubmitting}
+                  className={`${buttonVariants({ variant: "outline", size: "sm" })} min-h-11 gap-1.5 sm:min-h-9`}
+                >
+                  <Sparkles className="h-4 w-4" strokeWidth={1.5} />
+                  <span>Fill sample text</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.5} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-72">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">
+                      Choose a 10-text preset
+                    </DropdownMenuLabel>
+                  </DropdownMenuGroup>
+                  <DropdownMenuSeparator />
+                  {SAMPLE_PRESETS.map((preset) => (
+                    <DropdownMenuItem
+                      key={preset.id}
+                      id={`sample-preset-${preset.id}`}
+                      onClick={() => handleFillSamples(preset)}
+                      className="flex cursor-pointer flex-col items-start gap-0.5 py-2"
+                    >
+                      <span className="text-sm font-medium text-foreground">{preset.label}</span>
+                      <span className="text-xs text-muted-foreground">{preset.description}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               <Button
                 id="clear-drafts-btn"
