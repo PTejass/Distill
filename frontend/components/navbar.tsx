@@ -69,6 +69,7 @@ export function Navbar() {
   const navLinks = [
     { id: "nav-new-link", href: "/new", label: "New" },
     { id: "nav-history-link", href: "/history", label: "History" },
+    { id: "nav-account-link", href: "/account", label: "Account" },
   ];
 
   return (
@@ -134,6 +135,14 @@ export function Navbar() {
                 {user?.email ?? "Signed in"}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem
+                id="menu-account-link"
+                onClick={() => router.push("/account")}
+                className="cursor-pointer"
+              >
+                <User className="mr-2 h-4 w-4" strokeWidth={1.5} />
+                Account
+              </DropdownMenuItem>
               <DropdownMenuItem id="logout-btn" onClick={handleLogout} className="cursor-pointer">
                 <LogOut className="mr-2 h-4 w-4" strokeWidth={1.5} />
                 Logout

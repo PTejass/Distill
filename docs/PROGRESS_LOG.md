@@ -66,3 +66,8 @@
   - Wrote submission-ready `README.md` with architecture & ER Mermaid diagrams, env var table, copy-paste local setup, design decisions, known limits, and 2-line assumptions note.
   - Verified `backend` `pytest -q` (**25 passed**), `frontend` `npm run lint` (**0 errors**), and `git status -s` (no `.env` or `.env.local` tracked).
 - **Remaining manual steps (7a/7b):** Run `002_rpc_create_submission.sql` in Supabase SQL Editor, add `SUPABASE_SERVICE_ROLE_KEY` to Render, push to GitHub, deploy `frontend` to Vercel (`BACKEND_URL=https://distill-h37u.onrender.com`), update Render `FRONTEND_ORIGIN` with the Vercel URL, and test the live E2E flow.
+
+### Account Page Addition (2026-12-05)
+- Added `frontend/app/(app)/account/page.tsx` (`/account`) showing user email, member-since date, saved analyses count, user ID, light/dark appearance toggle, local draft clearing, and sign out.
+- Protected `/account/:path*` in `frontend/middleware.ts` and added `Account` links to `frontend/components/navbar.tsx` (desktop nav, user dropdown, and mobile sheet).
+- Verified `npm run lint` (**0 errors**) and `npm run build` (**passed**).
