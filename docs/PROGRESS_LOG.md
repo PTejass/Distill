@@ -85,3 +85,7 @@
 - Added SQL migration `backend/migrations/005_add_analysis_genre.sql` (`analyses.genre` + updated `create_submission_with_analysis` RPC) and updated `ai_service.py` `SYSTEM_PROMPT` to classify each run (`general`, `contradictory`, `philosophical`, `fictional`, `biographical`).
 - Added `GET /submissions/stats` (`GenreStatsOut`) and `test_genre_stats_endpoint` (`pytest -q`: **31 passed**).
 - Built `frontend/components/genre-radar-chart.tsx` (Stand-stats circular pentagonal radar with `E`–`A` tiers) and wired it into `/account` and `/history` (`npx tsc --noEmit`, `npm run lint`, and `npm run build` all passed).
+
+### Landing Page (2026-12-05)
+- Built the Minimalist Ink landing page at `/` (`frontend/app/page.tsx`) with auth-aware navigation (`cookies().get("access_token")`), asymmetrical hero with live 82-word specimen card, 3-step onboarding walkthrough, and 4-item capabilities grid.
+- Verified with `npx tsc --noEmit`, `npm run lint`, and `npm run build` (exit code 0; `/` server-rendered on demand).
