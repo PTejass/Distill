@@ -138,7 +138,7 @@ export default function AccountPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-2xl space-y-6">
+      <div className="mx-auto max-w-3xl space-y-6">
         <Skeleton className="h-8 w-40" />
         <Skeleton className="h-56 w-full" />
         <Skeleton className="h-36 w-full" />
@@ -166,7 +166,7 @@ export default function AccountPage() {
   });
 
   return (
-    <section id="account-page" className="mx-auto max-w-2xl space-y-6">
+    <section id="account-page" className="mx-auto max-w-3xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
           Account

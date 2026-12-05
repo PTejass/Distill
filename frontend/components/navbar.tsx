@@ -84,15 +84,17 @@ export function Navbar() {
   return (
     <header id="main-navbar" className="border-b border-border bg-card">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-6">
+        <div className="flex items-center">
           <Link
             href="/"
             className="font-display text-lg font-semibold tracking-tight text-foreground"
           >
             Distill
           </Link>
+        </div>
 
-          <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
+        <div className="hidden items-center gap-2 md:flex">
+          <nav aria-label="Main navigation" className="mr-2 flex items-center gap-1">
             {navLinks.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
@@ -110,9 +112,7 @@ export function Navbar() {
               );
             })}
           </nav>
-        </div>
 
-        <div className="hidden items-center gap-2 md:flex">
           <Button
             id="theme-toggle-btn"
             variant="ghost"
