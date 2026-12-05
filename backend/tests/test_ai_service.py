@@ -60,7 +60,9 @@ class _FakeClient:
 def _make_settings(**overrides: object) -> Settings:
     defaults: dict[str, object] = {
         "GEMINI_API_KEY": "test-gemini-key",
+        "GEMINI_API_KEYS": "",
         "GEMINI_MODEL": "gemini-3.5-flash-lite",
+        "GEMINI_FALLBACK_MODELS": "",
         "AI_TIMEOUT_SECONDS": 5,
     }
     defaults.update(overrides)
@@ -132,3 +134,70 @@ async def test_ai_provider_4xx_auth_error_does_not_retry() -> None:
     with pytest.raises(AIUnavailableError):
         await service.analyze(SAMPLE_TEXTS)
     assert client.models.calls == 1
+
+
+@pytest.mark.anyio
+async def test_ai_falls_back_to_secondary_model_on_429() -> None:
+    err_429 = genai_errors.ClientError(429, {"error": {"message": "quota"}}, httpx.Response(429))
+
+    class _PerModelModels:
+        def __init__(self) -> None:
+            self.called_models: list[str] = []
+
+        def generate_content(self, **kwargs: object) -> object:
+            model = str(kwargs["model"])
+            self.called_models.append(model)
+            if model == "gemini-primary":
+                raise err_429
+            return SimpleNamespace(text=EXAMPLE_SYNTHESIS)
+
+    class _PerModelClient:
+        def __init__(self) -> None:
+            self.models = _PerModelModels()
+
+    client = _PerModelClient()
+    service = GeminiAnalysisService(
+        _make_settings(
+            GEMINI_MODEL="gemini-primary",
+            GEMINI_FALLBACK_MODELS="gemini-fallback",
+        ),
+        client=client,
+        retry_delay=0.0,
+    )
+
+    text, used_model = await service.analyze(SAMPLE_TEXTS)
+    assert used_model == "gemini-fallback"
+    assert_valid_synthesis_format(text)
+    assert client.models.called_models == ["gemini-primary", "gemini-fallback"]
+
+    # Second call skips cooled-down primary model immediately
+    _, used_model_2 = await service.analyze(SAMPLE_TEXTS)
+    assert used_model_2 == "gemini-fallback"
+    assert client.models.called_models == ["gemini-primary", "gemini-fallback", "gemini-fallback"]
+
+
+@pytest.mark.anyio
+async def test_ai_falls_back_to_secondary_api_key_on_401() -> None:
+    err_401 = genai_errors.ClientError(401, {"error": {"message": "bad key"}}, httpx.Response(401))
+    used_keys: list[str] = []
+
+    def factory(api_key: str) -> object:
+        used_keys.append(api_key)
+        if api_key == "key-1":
+            return _FakeClient([err_401])
+        return _FakeClient([EXAMPLE_SYNTHESIS])
+
+    service = GeminiAnalysisService(
+        _make_settings(
+            GEMINI_API_KEY="key-1",
+            GEMINI_API_KEYS="key-2",
+            GEMINI_FALLBACK_MODELS="",
+        ),
+        client_factory=factory,
+        retry_delay=0.0,
+    )
+
+    text, model = await service.analyze(SAMPLE_TEXTS)
+    assert model == "gemini-3.5-flash-lite"
+    assert_valid_synthesis_format(text)
+    assert used_keys == ["key-1", "key-2"]

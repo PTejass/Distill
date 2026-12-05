@@ -21,7 +21,10 @@ class Settings(BaseSettings):
     SUPABASE_SERVICE_ROLE_KEY: str = ""
     COOKIE_SECURE: bool = True
     GEMINI_API_KEY: str = ""
+    GEMINI_API_KEYS: str = ""
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_FALLBACK_MODELS: str = "gemini-3.7-flash,gemini-3.8-flash,gemini-3.5-flash,gemini-3.6-flash"
+    GEMINI_RATE_LIMIT_COOLDOWN_SECONDS: int = 60
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = ""
     AI_TIMEOUT_SECONDS: int = 20

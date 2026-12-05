@@ -72,3 +72,4 @@
 - Routed `/account` exclusively through the `Navbar` user dropdown (`Account` + `Sign out`) and mobile sheet, displaying `username || email` on the user button.
 - Added username editing form (`id="username-input"`, `id="username-save-btn"`) on `frontend/app/(app)/account/page.tsx` with live navbar sync.
 - Verified `npm run lint` (**0 errors**) and `npm run build` (**passed**).
+- Added GreenDex-style Gemini fallback models (`GEMINI_FALLBACK_MODELS`), fallback API keys (`GEMINI_API_KEYS`), and per-model rate-limit cooldowns (`GEMINI_RATE_LIMIT_COOLDOWN_SECONDS`) in `backend/app/services/ai_service.py` + `backend/app/core/config.py` + `.env.example` (`pytest -v`: **28 passed**).

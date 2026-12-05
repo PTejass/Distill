@@ -79,8 +79,11 @@ Copy `.env.example` to `.env` (repo root) and `frontend/.env.local`. Never commi
 | `SUPABASE_ANON_KEY` | Backend | Yes | Supabase `anon` public key (for `/auth/v1/*`) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Backend | Yes | Supabase `service_role` key (for `/rest/v1/*` + RPC) |
 | `COOKIE_SECURE` | Backend | Yes | `false` for local HTTP, `true` in production HTTPS |
-| `GEMINI_API_KEY` | Backend | Yes | Google AI Studio API key |
-| `GEMINI_MODEL` | Backend | Yes | Model ID (default `gemini-3.5-flash-lite`) |
+| `GEMINI_API_KEY` | Backend | Yes | Google AI Studio primary API key |
+| `GEMINI_API_KEYS` | Backend | No | Comma-separated fallback Gemini API keys |
+| `GEMINI_MODEL` | Backend | Yes | Primary model ID (default `gemini-3.5-flash-lite`) |
+| `GEMINI_FALLBACK_MODELS` | Backend | No | Comma-separated fallback model IDs (default `gemini-3.7-flash,gemini-3.8-flash,gemini-3.5-flash,gemini-3.6-flash`) |
+| `GEMINI_RATE_LIMIT_COOLDOWN_SECONDS` | Backend | No | Per-model cooldown after `429` (default `60`) |
 | `AI_TIMEOUT_SECONDS` | Backend | No | Per-attempt AI timeout in seconds (default `20`) |
 | `RATE_LIMIT_SUBMIT` | Backend | No | Per-user submit rate limit (default `5/hour`) |
 | `FRONTEND_ORIGIN` | Backend | Yes | Allowed CORS origin (e.g. `http://localhost:3000` or Vercel URL) |
