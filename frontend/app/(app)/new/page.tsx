@@ -24,6 +24,29 @@ import { Progress } from "@/components/ui/progress";
 
 const EMPTY_TEXTS = (): string[] => Array.from({ length: REQUIRED_TEXT_COUNT }, () => "");
 
+function parseStreamPreview(raw: string): { title: string; genre: string; body: string } {
+  const lines = raw.split("\n");
+  let title = "";
+  let genre = "";
+  const bodyLines: string[] = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (!title && /^title\s*:/i.test(line)) {
+      title = line.replace(/^title\s*:\s*/i, "").replace(/[*_`#"']+/g, "").trim();
+      continue;
+    }
+    if (!genre && /^genre\s*:/i.test(line)) {
+      genre = line.replace(/^genre\s*:\s*/i, "").trim().toLowerCase();
+      continue;
+    }
+    bodyLines.push(line);
+  }
+
+  return { title, genre, body: bodyLines.join(" ") };
+}
+
 function NewAnalysisWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -34,6 +57,7 @@ function NewAnalysisWorkspace() {
   );
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [streamedRaw, setStreamedRaw] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [boxErrors, setBoxErrors] = useState<Record<number, string>>({});
   const [draftKey, setDraftKey] = useState<string | null>(null);
@@ -107,6 +131,7 @@ function NewAnalysisWorkspace() {
   );
   const allReady = readyCount === REQUIRED_TEXT_COUNT;
   const remainingCount = REQUIRED_TEXT_COUNT - readyCount;
+  const streamPreview = useMemo(() => parseStreamPreview(streamedRaw), [streamedRaw]);
 
   function handleTextChange(index: number, nextValue: string) {
     setTexts((prev) => {
@@ -162,8 +187,11 @@ function NewAnalysisWorkspace() {
     if (!allReady || isSubmitting) return;
 
     setIsSubmitting(true);
+    setStreamedRaw("");
     try {
-      const result = await submissionsApi.create(texts);
+      const result = await submissionsApi.createStream(texts, (delta) => {
+        setStreamedRaw((prev) => prev + delta);
+      });
       if (draftKey) {
         localStorage.removeItem(draftKey);
       }
@@ -372,17 +400,52 @@ function NewAnalysisWorkspace() {
           aria-live="assertive"
           className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 px-4 backdrop-blur-xs"
         >
-          <div className="w-full max-w-sm rounded-md border border-border bg-card p-6 text-center shadow-lg">
-            <Loader2
-              className="mx-auto h-7 w-7 animate-spin text-primary"
-              strokeWidth={1.5}
-            />
-            <p className="mt-3 font-display text-xl font-medium text-foreground">
-              Analyzing your texts…
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Synthesizing themes, tone, and key takeaways into ≤100 words.
-            </p>
+          <div className="w-full max-w-lg rounded-md border border-border bg-card p-6 shadow-lg">
+            <div className="flex items-center gap-3">
+              <Loader2
+                className="h-5 w-5 shrink-0 animate-spin text-primary"
+                strokeWidth={1.5}
+              />
+              <div>
+                <p className="font-display text-xl font-medium text-foreground">
+                  Analyzing your texts…
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Streaming synthesis (strictly capped at ≤100 words on save).
+                </p>
+              </div>
+            </div>
+
+            {(streamPreview.title || streamPreview.body) && (
+              <div
+                id="streaming-preview"
+                className="mt-4 space-y-2 rounded-md border border-border bg-background/60 p-4 text-left"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {streamPreview.title && (
+                    <p className="font-display text-base font-medium text-foreground">
+                      {streamPreview.title}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-muted-foreground">
+                    {streamPreview.genre && (
+                      <span className="rounded border border-border px-1.5 py-0.5 capitalize">
+                        {streamPreview.genre}
+                      </span>
+                    )}
+                    {streamPreview.body && (
+                      <span>{countWords(streamPreview.body)}w</span>
+                    )}
+                  </div>
+                </div>
+                {streamPreview.body && (
+                  <p className="text-sm leading-relaxed text-foreground/90">
+                    {streamPreview.body}
+                    <span className="ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-primary align-middle" />
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

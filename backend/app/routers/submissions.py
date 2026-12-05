@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.responses import StreamingResponse
 
 from app.core.config import get_settings
 from app.core.deps import get_current_user, get_supabase_rest
@@ -15,6 +16,7 @@ from app.services.submission_service import (
     get_user_submission,
     list_user_submissions,
     rerun_user_submission,
+    stream_submission_with_analysis,
 )
 from app.services.supabase_rest import SupabaseRestClient
 
@@ -54,6 +56,45 @@ async def create_submission(
         user=current_user,
         raw_texts=body.texts,
         ai_service=ai_service,
+    )
+
+
+@router.post(
+    "/stream",
+    summary="Submit 10 texts and stream AI analysis via SSE",
+    status_code=status.HTTP_200_OK,
+    responses={
+        200: {
+            "content": {"text/event-stream": {"example": "event: chunk\ndata: {\"delta\":\"...\"}\n\nevent: done\ndata: {}\n\n"}},
+            "description": "Server-Sent Events stream of analysis chunks followed by saved submission",
+        },
+        401: {"model": ErrorOut, "description": "Authentication required"},
+        422: {"description": "Validation error (must be 10 texts of 150-250 words each)"},
+        429: {"model": ErrorOut, "description": "Rate limit exceeded"},
+    },
+)
+@limiter.limit(lambda: get_settings().RATE_LIMIT_SUBMIT)
+async def stream_submission(
+    request: Request,
+    response: Response,
+    body: SubmissionIn,
+    current_user: UserOut = Depends(get_current_user),
+    rest: SupabaseRestClient = Depends(get_supabase_rest),
+    ai_service: GeminiAnalysisService = Depends(get_ai_service),
+) -> StreamingResponse:
+    """Validate 10 texts, stream Gemini output as SSE, and save atomically on completion."""
+    return StreamingResponse(
+        stream_submission_with_analysis(
+            rest=rest,
+            user=current_user,
+            raw_texts=body.texts,
+            ai_service=ai_service,
+        ),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 

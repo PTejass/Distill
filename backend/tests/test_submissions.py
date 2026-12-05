@@ -1,6 +1,6 @@
 import json
 import uuid
-from collections.abc import Generator
+from collections.abc import AsyncIterator, Generator
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -37,6 +37,14 @@ class _MockAIService:
         if isinstance(self.outcome, Exception):
             raise self.outcome
         return self.title, self.genre, self.outcome, "gemini-3.5-flash-lite"
+
+    async def stream_analyze(self, texts: list[str]) -> AsyncIterator[tuple[str, Any]]:
+        self.calls += 1
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        yield ("chunk", f"TITLE: {self.title}\nGENRE: {self.genre}\n")
+        yield ("chunk", self.outcome)
+        yield ("result", (self.title, self.genre, self.outcome, "gemini-3.5-flash-lite"))
 
 
 class _InMemorySupabaseStore:
@@ -399,3 +407,47 @@ def test_genre_stats_endpoint(
     assert body["counts"]["fictional"] == 1
     assert body["counts"]["philosophical"] == 2
     assert body["counts"]["general"] == 0
+
+
+def _parse_sse_events(raw_body: str) -> list[tuple[str, dict[str, Any]]]:
+    events: list[tuple[str, dict[str, Any]]] = []
+    for block in raw_body.strip().split("\n\n"):
+        if not block.strip():
+            continue
+        event_name = "message"
+        data_line = "{}"
+        for line in block.splitlines():
+            if line.startswith("event:"):
+                event_name = line.split(":", 1)[1].strip()
+            elif line.startswith("data:"):
+                data_line = line.split(":", 1)[1].strip()
+        events.append((event_name, json.loads(data_line)))
+    return events
+
+
+def test_stream_submission_sse_and_failure(
+    env_client: tuple[TestClient, _InMemorySupabaseStore, _MockAIService],
+) -> None:
+    client, store, mock_ai = env_client
+    assert client.post("/submissions/stream", json={"texts": _make_valid_texts()}).status_code == 401
+
+    _signup_user(client, "stream@example.com")
+
+    res = client.post("/submissions/stream", json={"texts": _make_valid_texts("stream1")})
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("text/event-stream")
+    events = _parse_sse_events(res.text)
+    chunk_events = [data for name, data in events if name == "chunk"]
+    done_events = [data for name, data in events if name == "done"]
+    assert len(chunk_events) == 2
+    assert len(done_events) == 1
+    assert done_events[0]["analysis"]["title"] == "Systems Clarity Synthesis"
+    assert len(store.submissions) == 1
+
+    mock_ai.outcome = AITimeoutError("Analysis timed out")
+    err_res = client.post("/submissions/stream", json={"texts": _make_valid_texts("stream2")})
+    assert err_res.status_code == 200
+    err_events = _parse_sse_events(err_res.text)
+    assert err_events[-1][0] == "error"
+    assert err_events[-1][1]["status"] == 504
+    assert len(store.submissions) == 1

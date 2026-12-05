@@ -151,6 +151,96 @@ export const submissionsApi = {
       body: JSON.stringify({ texts }),
     });
   },
+  async createStream(
+    texts: string[],
+    onChunk: (delta: string) => void
+  ): Promise<SubmissionOut> {
+    let response: Response;
+    try {
+      response = await fetch("/api/submissions/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ texts }),
+      });
+    } catch {
+      throw new ApiError(0, "Network error. Check your connection and try again.");
+    }
+
+    if (!response.ok) {
+      let data: unknown = null;
+      if ((response.headers.get("content-type") || "").includes("application/json")) {
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+      }
+      throw new ApiError(
+        response.status,
+        extractErrorMessage(data, `Request failed (${response.status})`)
+      );
+    }
+
+    if (!response.body) {
+      throw new ApiError(503, "Streaming is unavailable. Try again.");
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finalSubmission: SubmissionOut | null = null;
+
+    const processFrame = (frame: string) => {
+      let eventName = "message";
+      const dataLines: string[] = [];
+      for (const line of frame.split("\n")) {
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trim());
+        }
+      }
+      if (dataLines.length === 0) return;
+      const payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+
+      if (eventName === "chunk" && typeof payload.delta === "string") {
+        onChunk(payload.delta);
+      } else if (eventName === "done") {
+        finalSubmission = payload as unknown as SubmissionOut;
+      } else if (eventName === "error") {
+        const status = typeof payload.status === "number" ? payload.status : 503;
+        const detail =
+          typeof payload.detail === "string"
+            ? payload.detail
+            : "Analysis failed. Your texts are saved. Try again.";
+        throw new ApiError(status, detail);
+      }
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+      let boundary = buffer.indexOf("\n\n");
+      while (boundary !== -1) {
+        const frame = buffer.slice(0, boundary).trim();
+        buffer = buffer.slice(boundary + 2);
+        if (frame) processFrame(frame);
+        boundary = buffer.indexOf("\n\n");
+      }
+    }
+
+    const trailing = (buffer + decoder.decode()).trim();
+    if (trailing) {
+      processFrame(trailing);
+    }
+
+    if (!finalSubmission) {
+      throw new ApiError(503, "Analysis stream ended unexpectedly. Your texts are saved. Try again.");
+    }
+    return finalSubmission;
+  },
   list(limit = 10, offset = 0) {
     return apiFetch<SubmissionListOut>(`/submissions?limit=${limit}&offset=${offset}`);
   },

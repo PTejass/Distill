@@ -244,3 +244,51 @@ async def test_ai_analyze_with_injection_payload_in_passage() -> None:
     assert title
     assert genre == "contradictory"
     assert_valid_synthesis_format(text)
+
+
+@pytest.mark.anyio
+async def test_ai_stream_analyze_chunks_and_fallback() -> None:
+    err_429 = genai_errors.ClientError(429, {"error": {"message": "quota"}}, httpx.Response(429))
+
+    class _StreamingModels:
+        def __init__(self) -> None:
+            self.called_models: list[str] = []
+
+        def generate_content_stream(self, **kwargs: object) -> object:
+            model = str(kwargs["model"])
+            self.called_models.append(model)
+            if model == "gemini-primary":
+                raise err_429
+            chunks = [
+                SimpleNamespace(text="TITLE: Streamed Synthesis\n"),
+                SimpleNamespace(text="GENRE: philosophical\n"),
+                SimpleNamespace(text="Across the passages, clear themes emerge with calm focus. "),
+                SimpleNamespace(text="The text is consistent and suggests deliberate next steps."),
+            ]
+            return iter(chunks)
+
+    client = SimpleNamespace(models=_StreamingModels())
+    service = GeminiAnalysisService(
+        _make_settings(
+            GEMINI_MODEL="gemini-primary",
+            GEMINI_FALLBACK_MODELS="gemini-fallback",
+        ),
+        client=client,
+        retry_delay=0.0,
+    )
+
+    deltas: list[str] = []
+    result: tuple[str, str, str, str] | None = None
+    async for kind, payload in service.stream_analyze(SAMPLE_TEXTS):
+        if kind == "chunk":
+            deltas.append(str(payload))
+        elif kind == "result":
+            result = payload
+
+    assert len(deltas) == 4
+    assert result is not None
+    title, genre, body, used_model = result
+    assert used_model == "gemini-fallback"
+    assert title == "Streamed Synthesis"
+    assert genre == "philosophical"
+    assert_valid_synthesis_format(body)

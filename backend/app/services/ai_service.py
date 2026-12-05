@@ -4,7 +4,7 @@ import re
 import secrets
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
 from google import genai
@@ -154,19 +154,66 @@ class GeminiAnalysisService:
             f"the passages, and output only TITLE, GENRE, and one <=100-word synthesis paragraph."
         )
 
-    def _call_model(self, client: Any, model: str, prompt: str) -> str:
-        config = types.GenerateContentConfig(
+    def _build_config(self) -> types.GenerateContentConfig:
+        return types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
             max_output_tokens=240,
             temperature=0.3,
         )
+
+    def _call_model(self, client: Any, model: str, prompt: str) -> str:
         response = client.models.generate_content(
             model=model,
             contents=prompt,
-            config=config,
+            config=self._build_config(),
         )
         raw = getattr(response, "text", None) or ""
         return raw.strip()
+
+    async def _stream_model(
+        self,
+        client: Any,
+        model: str,
+        prompt: str,
+        timeout: int,
+    ) -> AsyncIterator[str]:
+        """Stream text deltas from Gemini in a worker thread without blocking the loop."""
+        stream_fn = getattr(client.models, "generate_content_stream", None)
+        if not callable(stream_fn):
+            full = await asyncio.wait_for(
+                asyncio.to_thread(self._call_model, client, model, prompt),
+                timeout=timeout,
+            )
+            if full:
+                yield full
+            return
+
+        loop = asyncio.get_running_loop()
+        queue: asyncio.Queue[tuple[str, Any]] = asyncio.Queue()
+        config = self._build_config()
+
+        def _worker() -> None:
+            try:
+                for chunk in stream_fn(model=model, contents=prompt, config=config):
+                    delta = getattr(chunk, "text", None) or ""
+                    if delta:
+                        loop.call_soon_threadsafe(queue.put_nowait, ("chunk", delta))
+                loop.call_soon_threadsafe(queue.put_nowait, ("done", None))
+            except Exception as exc:  # noqa: BLE001
+                loop.call_soon_threadsafe(queue.put_nowait, ("error", exc))
+
+        worker_task = asyncio.create_task(asyncio.to_thread(_worker))
+        try:
+            while True:
+                kind, payload = await asyncio.wait_for(queue.get(), timeout=timeout)
+                if kind == "chunk":
+                    yield str(payload)
+                elif kind == "done":
+                    break
+                elif kind == "error":
+                    raise payload
+        finally:
+            await asyncio.gather(worker_task, return_exceptions=True)
 
     async def analyze(self, texts: list[str]) -> tuple[str, str, str, str]:
         """Return (title, genre, analysis_text <= 100 words, model_used)."""
@@ -228,6 +275,86 @@ class GeminiAnalysisService:
                         raise
                     except Exception as exc:
                         logger.exception("Unexpected AI provider failure on model %s", model)
+                        raise AIUnavailableError("AI service is temporarily unavailable") from exc
+
+                if key_auth_failed:
+                    break
+
+        if saw_timeout and not isinstance(last_error, genai_errors.APIError):
+            raise AITimeoutError("Analysis timed out. Your texts are saved. Try again.") from last_error
+        raise AIUnavailableError("AI service is temporarily unavailable. Try again.") from last_error
+
+    async def stream_analyze(self, texts: list[str]) -> AsyncIterator[tuple[str, Any]]:
+        """Yield ('chunk', delta) events followed by ('result', (title, genre, body, model))."""
+        if self._injected_client is None and not self.api_keys:
+            raise AIUnavailableError("AI service is not configured")
+        if not self.models:
+            raise AIUnavailableError("No AI models are configured")
+
+        keys_to_try = self.api_keys if self._injected_client is None else ("injected",)
+        prompt = self.build_prompt(texts)
+        timeout = max(1, int(self._settings.AI_TIMEOUT_SECONDS))
+
+        last_error: Exception | None = None
+        saw_timeout = False
+
+        for api_key in keys_to_try:
+            client = self._get_client_for_key(api_key)
+            key_auth_failed = False
+
+            for model in self.models:
+                if self._cooldown_remaining(model) > 0:
+                    continue
+
+                max_attempts = 2 if len(self.models) == 1 and len(keys_to_try) == 1 else 1
+                for attempt in range(max_attempts):
+                    parts: list[str] = []
+                    emitted = False
+                    try:
+                        async for delta in self._stream_model(client, model, prompt, timeout):
+                            emitted = True
+                            parts.append(delta)
+                            yield ("chunk", delta)
+
+                        raw_text = "".join(parts).strip()
+                        if not raw_text:
+                            raise AIUnavailableError("AI returned an empty analysis")
+                        title, genre, body = _parse_ai_output(raw_text)
+                        yield ("result", (title, genre, body, model))
+                        return
+                    except (TimeoutError, asyncio.TimeoutError) as exc:
+                        last_error = exc
+                        saw_timeout = True
+                        logger.warning("Gemini stream %s timed out (attempt %d)", model, attempt + 1)
+                        if emitted:
+                            raise AITimeoutError("Analysis timed out. Your texts are saved. Try again.") from exc
+                        if attempt + 1 < max_attempts and self._retry_delay > 0:
+                            await asyncio.sleep(self._retry_delay)
+                    except genai_errors.ServerError as exc:
+                        last_error = exc
+                        logger.warning("Gemini stream %s server error %s", model, exc.code)
+                        if emitted:
+                            raise AIUnavailableError("AI service is temporarily unavailable. Try again.") from exc
+                        if attempt + 1 < max_attempts and self._retry_delay > 0:
+                            await asyncio.sleep(self._retry_delay)
+                    except genai_errors.ClientError as exc:
+                        last_error = exc
+                        logger.warning("Gemini stream %s client error %s", model, exc.code)
+                        if emitted:
+                            raise AIUnavailableError("AI service is temporarily unavailable. Try again.") from exc
+                        if exc.code == 429:
+                            self._cool_model(model)
+                            break
+                        if exc.code in (401, 403):
+                            key_auth_failed = True
+                            break
+                        if exc.code == 404:
+                            break
+                        raise AIUnavailableError("AI provider rejected the request") from exc
+                    except (AIUnavailableError, AITimeoutError):
+                        raise
+                    except Exception as exc:
+                        logger.exception("Unexpected AI stream failure on model %s", model)
                         raise AIUnavailableError("AI service is temporarily unavailable") from exc
 
                 if key_auth_failed:
