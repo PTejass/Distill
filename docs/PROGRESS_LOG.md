@@ -89,3 +89,7 @@
 ### Landing Page (2026-12-05)
 - Built the Minimalist Ink landing page at `/` (`frontend/app/page.tsx`) with auth-aware navigation (`cookies().get("access_token")`), asymmetrical hero with live 82-word specimen card, 3-step onboarding walkthrough, and 4-item capabilities grid.
 - Verified with `npx tsc --noEmit`, `npm run lint`, and `npm run build` (exit code 0; `/` server-rendered on demand).
+
+### Prompt-Injection Grounding (2026-12-05)
+- Grounded `SYSTEM_PROMPT` and `GeminiAnalysisService.build_prompt` in `backend/app/services/ai_service.py` using per-request randomized `passage_data_<nonce>` boundaries (stripping any matching nonce from user input), explicit untrusted-data / anti-injection system instructions, and a post-data grounding reminder.
+- Added prompt-grounding and injection-payload unit tests in `backend/tests/test_ai_service.py` (`pytest backend/tests -q`: **33 passed**).
