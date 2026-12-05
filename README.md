@@ -4,7 +4,7 @@ Full-stack web application where an authenticated user submits **10 texts (150�
 
 - **Backend API (Render):** `https://distill-h37u.onrender.com`
 - **Swagger / OpenAPI Docs:** `https://distill-h37u.onrender.com/docs`
-- **Frontend UI (Vercel):** `<your-vercel-url>` *(set `BACKEND_URL=https://distill-h37u.onrender.com` in Vercel)*
+- **Frontend UI (Vercel):** `https://distill-tau-sand.vercel.app/new` *(set `BACKEND_URL=https://distill-h37u.onrender.com` in Vercel)*
 
 ---
 
@@ -32,6 +32,9 @@ flowchart LR
 SQL migrations live in [`backend/migrations/`](backend/migrations/):
 1. [`001_initial_schema.sql`](backend/migrations/001_initial_schema.sql) — tables, `CASCADE` foreign keys, `CHECK` constraints, and indexes.
 2. [`002_rpc_create_submission.sql`](backend/migrations/002_rpc_create_submission.sql) — atomic `create_submission_with_analysis` Postgres RPC.
+3. [`003_add_username.sql`](backend/migrations/003_add_username.sql) — optional `username` column on `public.users`.
+4. [`004_add_analysis_title.sql`](backend/migrations/004_add_analysis_title.sql) — `title` column on `public.analyses` + updated RPC.
+5. [`005_add_analysis_genre.sql`](backend/migrations/005_add_analysis_genre.sql) — `genre` column on `public.analyses` + updated RPC.
 
 ```mermaid
 erDiagram
@@ -42,6 +45,7 @@ erDiagram
   users {
     uuid id PK
     varchar email UK
+    varchar username
     timestamptz created_at
   }
   submissions {
@@ -60,6 +64,8 @@ erDiagram
   analyses {
     uuid id PK
     uuid submission_id FK "UNIQUE"
+    varchar title
+    varchar genre
     text analysis_text
     int word_count "CHECK <= 100"
     varchar model_used
@@ -94,7 +100,7 @@ Copy `.env.example` to `.env` (repo root) and `frontend/.env.local`. Never commi
 ## Local Setup
 
 ### 1. Supabase (Database & Auth)
-1. In **Supabase → SQL Editor**, run `backend/migrations/001_initial_schema.sql`, then `backend/migrations/002_rpc_create_submission.sql`.
+1. In **Supabase → SQL Editor**, run `backend/migrations/001_initial_schema.sql` through `005_add_analysis_genre.sql` in order.
 2. In **Supabase → Authentication → Providers → Email**, disable **Confirm email** so signup returns an active session immediately.
 
 ### 2. Backend (FastAPI)
